@@ -1,0 +1,27 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="narrow ask">
+  <h1>{{ folder.name }} folder</h1>
+  <p>Now: <span class="m raw">{{ folder.shown }}</span>{% if folder.systems %} (holding {{ folder.systems }} system folder{{ "" if folder.systems == 1 else "s" }}){% endif %}</p>
+  {% if error %}<div class="banner bad" role="alert">{{ error }}</div>{% endif %}
+  {% if busy %}<div class="banner warn" role="status">Something is downloading or being verified. Change the folder when it has finished.</div>{% endif %}
+  <form method="post" action="/settings/folder/{{ folder.kind }}" class="stack">
+    <label class="stack">New folder (in the container)
+      <input type="text" name="path" value="{{ path }}" placeholder="/data/{{ folder.kind }}" autocomplete="off" class="m raw">
+    </label>
+    <p class="small muted">A folder outside <span class="m raw">/data</span> must be a volume in the container's settings first, or the files end up inside the container and are lost when it's recreated.</p>
+    {% if folder.systems %}
+    <fieldset class="stack">
+      <legend class="small muted">The system folders there now</legend>
+      <label class="check"><input type="radio" name="move" value="move" checked> Move them to the new folder</label>
+      <label class="check"><input type="radio" name="move" value="leave"> Leave them where they are (they're no longer updated, verified or trimmed)</label>
+    </fieldset>
+    {% endif %}
+    <div class="buttons">
+      <a class="b" href="/settings#folders">Not now</a>
+      <button class="b primary"{% if busy %} disabled{% endif %}>Change</button>
+      {% if folder.own %}<button class="b" name="default" value="1"{% if busy %} disabled{% endif %}>Back to {{ default }}</button>{% endif %}
+    </div>
+  </form>
+</main>
+{% endblock %}

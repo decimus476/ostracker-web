@@ -14,6 +14,7 @@ import logging
 import os
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -25,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 from ostracker import tracker as T
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from . import __version__, catalogue, downloadview, filespage, follow, notes
+from . import __version__, catalogue, downloadview, filespage, follow, notes, schedule, settingspage
 from .activity import ActivityLog, Tee
 from .backend import Backend
 from .jobs import Downloads
@@ -107,10 +108,13 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     activity = ActivityLog(clock)
     downloads = Downloads(backend, checker, activity, clock)
     verifier = filespage.Verifier(backend, settings.web_dir / "verify.json", activity, clock)
+    sched = schedule.Schedule(backend, checker, downloads, activity, prefs, clock)
+    token = settingspage.Token()
     app.state.settings, app.state.sessions, app.state.lockout, app.state.prefs = \
         settings, sessions, lockout, prefs
     app.state.backend, app.state.checker = backend, checker
     app.state.activity, app.state.downloads, app.state.verifier = activity, downloads, verifier
+    app.state.schedule, app.state.token = sched, token
     app.state.live_seconds = LIVE_SECONDS
     templates.env.globals["human"] = catalogue.human
     templates.env.globals["files_link"] = filespage.link
@@ -119,6 +123,8 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         sys.stdout = Tee(activity, sys.__stdout__)
         activity.add(f"ostracker-web {__version__} started", log=False)
         checker.check_stale()
+        sched.start_loop()
+        token.check()                         # is the token still working? (Settings shows it)
 
     def current_user(request: Request) -> str | None:
         if not settings.auth:
@@ -515,6 +521,126 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         query += [("done", "delete"), ("n", str(n)), ("freed", str(size))]
         return RedirectResponse(f"{back.path}?{urlencode(query)}", status_code=303)
 
+    # -- Settings --
+    def when(ts):
+        """A time for the page: "today 04:00", "tomorrow 04:00", "2026-12-08 04:00"."""
+        if not ts:
+            return ""
+        tz = schedule.zone()[0]
+        t = datetime.fromtimestamp(float(ts), tz)
+        today = datetime.fromtimestamp(clock(), tz).date()
+        day = {0: "today", 1: "tomorrow", -1: "yesterday"}.get((t.date() - today).days, t.strftime("%Y-%m-%d"))
+        return f"{day} {t.strftime('%H:%M')}"
+
+    def settings_page(request, status=200, saved="", error="", token_error="", form=None):
+        ctx = settingspage.context(backend, prefs, sched)
+        if form is not None:                   # a refused form shows what was sent
+            ctx["schedule"] = {"on": form.get("schedule_on") == "on", "time": str(form.get("time", ""))[:5],
+                               "trim": form.get("trim") == "on"}
+        state = sched.state()
+        nxt = sched.next_run()
+        _tz, tz_name, tz_set = schedule.zone()
+        return page(request, "settings.html", status=status, title="Settings", active="/settings",
+                    saved=saved, error=error, token_error=token_error, **ctx,
+                    next_run=when(nxt) if nxt else "", running=sched.running,
+                    last_run=when(state.get("last_run")), last_result=state.get("last_result", ""),
+                    tz_name=tz_name, tz_set=tz_set, disk=settingspage.disk(backend),
+                    trims=filespage.trim_preview(backend, backend.os_settings()),
+                    programs=settingspage.signature_programs(), folders=settingspage.folders(backend),
+                    token_env=token.from_env(), token_saved=token.saved(), token_result=token.result,
+                    token_checking=token.checking, token_url=T.token_create_url(), token_env_name=T.TOKEN_ENV,
+                    about=settingspage.about(backend), signed_in=current_user(request))
+
+    @app.get("/settings")
+    def show_settings(request: Request, saved: str = ""):
+        return settings_page(request, saved=saved[:20])
+
+    @app.post("/settings")
+    async def save_settings(request: Request):
+        form = await request.form()
+        try:
+            changed = settingspage.save(backend, prefs, form)
+        except settingspage.FormError as e:
+            return settings_page(request, status=400, error=str(e), form=form)
+        if changed:
+            sched.armed()
+            s = sched.settings()
+            activity.add("Schedule: " + (f"every day at {s['time']}" + (", then trim old versions" if s["trim"] else "")
+                                         if s["on"] else "off"), log=False)
+        return RedirectResponse("/settings?saved=settings", status_code=303)
+
+    @app.post("/settings/run")
+    def run_now(request: Request):
+        sched.run_now()
+        return RedirectResponse("/downloads", status_code=303)
+
+    @app.post("/settings/token")
+    def save_token(request: Request, token_text: str = Form("", alias="token")):
+        if token.from_env():
+            return PlainTextResponse(f"The token is set in the container's settings ({T.TOKEN_ENV}).",
+                                     status_code=409)
+        try:
+            token.save(token_text[:300])
+        except settingspage.FormError as e:
+            return settings_page(request, status=400, token_error=str(e))
+        except OSError as e:
+            return settings_page(request, status=500, token_error=f"Couldn't save the token: {e}")
+        activity.add("GitHub token saved", log=False)
+        token.wait(8)                         # GitHub's answer, usually in a second
+        return RedirectResponse("/settings?saved=token#token", status_code=303)
+
+    @app.post("/settings/token/test")
+    def test_token(request: Request):
+        token.check()
+        token.wait(8)
+        return RedirectResponse("/settings#token", status_code=303)
+
+    @app.post("/settings/token/remove")
+    def remove_token(request: Request):
+        if token.from_env():
+            return PlainTextResponse(f"The token is set in the container's settings ({T.TOKEN_ENV}).",
+                                     status_code=409)
+        token.remove()
+        activity.add("GitHub token removed", log=False)
+        return RedirectResponse("/settings?saved=token-removed#token", status_code=303)
+
+    def folder_or_404(kind):
+        return next((f for f in settingspage.folders(backend) if f.kind == kind), None)
+
+    def folder_page(request, f, status=200, error="", path=""):
+        return page(request, "folder.html", status=status, title=f"{f.name} folder", active="/settings",
+                    folder=f, error=error, path=path, default=str(backend.root / f.kind),
+                    busy=bool(downloads.active()) or verifier.running or sched.running)
+
+    @app.get("/settings/folder/{kind}")
+    def ask_folder(request: Request, kind: str):
+        f = folder_or_404(kind)
+        if f is None:
+            return PlainTextResponse("No such kind.", status_code=404)
+        return folder_page(request, f)
+
+    @app.post("/settings/folder/{kind}")
+    def change_folder(request: Request, kind: str, path: str = Form(""), default: str = Form(""),
+                      move: str = Form("move")):
+        f = folder_or_404(kind)
+        if f is None:
+            return PlainTextResponse("No such kind.", status_code=404)
+        path = "" if default else path.strip()
+        if not default and not path:
+            return folder_page(request, f, 400, "Give a folder.", path)
+        if downloads.active() or verifier.running or sched.running:
+            return folder_page(request, f, 409, "Something is downloading or being verified: change the "
+                               "folder when it has finished.", path)
+        try:
+            settingspage.change_folder(backend, kind, path, move == "move", activity)
+        except settingspage.FormError as e:
+            return folder_page(request, f, 400, str(e), path)
+        except T.FolderBusy:
+            return folder_page(request, f, 409, BUSY, path)
+        except (OSError, FileExistsError) as e:
+            return folder_page(request, f, 500, f"Nothing more was moved: {e}", path)
+        return RedirectResponse("/settings?saved=folder#folders", status_code=303)
+
     # -- live updates: the Downloads page, the Catalogue's bottom line, the top bar's count --
     @app.get("/events")
     async def events(request: Request):
@@ -550,16 +676,6 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
                 await asyncio.sleep(0.5)
         return StreamingResponse(stream(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
-
-    # -- the other pages (filled in by the later build steps) --
-    def placeholder(path, title, step):
-        def route(request: Request):
-            return page(request, "placeholder.html", title=title, active=path, step=step)
-        route.__name__ = f"page_{title.lower()}"
-        app.get(path)(route)
-
-    for path, title, step in (("/settings", "Settings", 6),):
-        placeholder(path, title, step)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     # Outermost: behind a trusted reverse proxy, the real visitor's address (X-Forwarded-For)

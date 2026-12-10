@@ -129,6 +129,37 @@
     if (form) setUpFollow(form);
   });
 
+  // The Settings page's save bar: how many of its fields (in the cards, joined to the form by
+  // their form= attribute) changed
+  function setUpSaveBar(form) {
+    var note = form.querySelector("[data-save-note]");
+    var first = note.textContent;
+    function changes() {
+      var n = 0;
+      Array.prototype.forEach.call(form.elements, function (i) {
+        if (i.type === "checkbox" || i.type === "radio") {
+          if (i.checked !== i.defaultChecked && (i.type === "checkbox" || i.checked)) n++;
+        } else if (i.tagName === "SELECT") {
+          for (var k = 0; k < i.options.length; k++) {
+            if (i.options[k].selected !== i.options[k].defaultSelected) { n++; break; }
+          }
+        } else if (i.tagName === "INPUT" && i.value !== i.defaultValue) n++;
+      });
+      return n;
+    }
+    function show() {
+      var n = changes();
+      note.textContent = n ? n + (n === 1 ? " change" : " changes") + " not saved" : first;
+    }
+    document.addEventListener("change", show);
+    document.addEventListener("input", show);
+    form.addEventListener("reset", function () { setTimeout(show, 0); });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var form = document.querySelector("[data-save-form]");
+    if (form) setUpSaveBar(form);
+  });
+
   // The Files page: a new sort applies at once (the filter applies with Enter or the button)
   document.addEventListener("change", function (e) {
     var form = e.target.closest("[data-files-filter]");

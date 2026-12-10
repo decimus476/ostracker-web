@@ -151,7 +151,15 @@ identity provider. A light theme if someone asks for it.
         them as files of their own; the page knows them by name (`SHA256SUMS`, `.sig`...),
         shows them with their version and deletes them with its last image. Worth a record in
         OS Tracker some day.
-  - [ ] **6. Settings:** schedule, disk space, signature checks, folders, GitHub token,
-        appearance, account, about.
+  - [x] **6. Settings:** schedule, disk space, signature checks, folders, GitHub token,
+        appearance, account, about. The schedule (adapted from emutracker-web's) runs in the
+        container's `TZ`: a run checks everything followed, queues what's new as Update all
+        does, then trims if chosen (after its downloads; not while one is paused). Run now
+        starts one at once. Schedule, default keep count and theme share one save bar; the
+        token and a kind's folder have forms of their own (a folder move works as `ostracker
+        folder --kind K PATH --move/--leave` and waits while anything downloads or verifies).
+        The disk bar is one bar (the collection's share of the drive): the mock-up's two
+        coloured parts need inline widths, which the Content-Security-Policy forbids. Release
+        notes link to GitHub's releases page for now.
   - [ ] **7. Release:** README, compose.yaml, the Unraid template in `unraid-templates`, tried
         on the maintainer's server; version 0.1.0.

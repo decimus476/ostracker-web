@@ -22,3 +22,8 @@ What's new in each version of ostracker-web (OS Tracker in the browser).
   checksum; Trim now removes the old versions past their keep counts (it says what it frees
   first); Delete removes a file or all of a system's (and can unfollow it too). Filter by
   name, show current or older files, sort by size or age.
+- Settings: a daily run at a time you choose (in the container's time zone, TZ) that checks
+  everything you follow and downloads what's new, then trims old versions if you like, and
+  Run now. Also the disk space used and free, the default number of old versions to keep,
+  which signature checkers the image has, each kind's folder (moving its files), the GitHub
+  token (save, test, remove), the theme, who is signed in, and the versions.

@@ -212,6 +212,24 @@ tr.sys:not(:has(input.follow:checked)) > th { font-weight: 400; color: var(--mut
 .filelist tr.more a { color: var(--accent); }
 .ask .t { margin: 4px 0; }
 
+/* -- Settings -- */
+.settings { gap: 20px; }
+.settings h1 { margin: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: stretch; }
+.card { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 3px; }
+.card h2 { font-size: 13px; color: var(--fg); }
+.card p { margin: 0; }
+.card .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.card .t th, .card .t td { padding: 8px 6px; }
+.card .t .actions { text-align: right; }
+.card .t .path { word-break: break-all; }
+.card .t .state { white-space: nowrap; }
+.card progress { height: 8px; }
+.card .wrap { gap: 4px 16px; }
+.card fieldset { gap: 8px; }
+.card input[type=password] { font-family: var(--mono); }
+.settings .savebar { margin-top: auto; }
+
 /* -- the Catalogue -- */
 .catalogue { flex-grow: 1; display: flex; flex-direction: column; }
 .kindbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 16px; border-bottom: 1px solid var(--line); }
@@ -269,6 +287,7 @@ tr.sys:not(:has(input.follow:checked)) > th { font-weight: 400; color: var(--mut
   .follows { min-width: 0; }
   .filters .filter, .filters .filter input { width: 100%; }
   .filelist { min-width: 0; }
+  .cards { grid-template-columns: 1fr; }
   .filelist tr.group > * { padding: 10px 4px 4px; }
   .filelist tr:not(.group):not(.more) td[data-label="Version"], .filelist td[data-label="Size"],
   .filelist td[data-label="Downloaded"], .filelist td[data-label="Check"] { display: inline-block; padding-right: 10px; }
