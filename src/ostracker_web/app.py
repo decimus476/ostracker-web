@@ -8,7 +8,6 @@ Every request passes three checks, in this order:
   3. every answer gets the security headers (a strict Content-Security-Policy and friends).
 """
 
-import json
 import logging
 import time
 from pathlib import Path
@@ -20,9 +19,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from . import __version__
+from . import __version__, catalogue, notes
+from .backend import Backend
+from .releases import Checker
 from .auth import REMEMBER_SECONDS, TRIES, LockOut, SessionStore, password_ok
-from .settings import write_safely
+from .prefs import THEMES, WebPrefs
 
 HERE = Path(__file__).resolve().parent
 COOKIE = "ot_session"
@@ -44,8 +45,6 @@ SECURITY_HEADERS = {
 # The pages in the top bar (and the phone's tab bar): (address, title)
 PAGES = [("/", "Catalogue"), ("/follow", "Follow"), ("/files", "Files"),
          ("/downloads", "Downloads"), ("/settings", "Settings")]
-# The themes: (name in webui.json, what the switch says). The first is the default.
-THEMES = [("catalogue-dark", "Catalogue dark"), ("terminal", "Terminal")]
 
 log = logging.getLogger("ostracker_web")
 
@@ -83,33 +82,10 @@ def _duration(seconds: int) -> str:
     return f"{minutes} minute{'' if minutes == 1 else 's'}"
 
 
-class WebPrefs:
-    """The web UI's own choices, in <config>/web/webui.json (what you follow is OS Tracker's
-    settings.json, shared with the command line)."""
-
-    def __init__(self, path: Path):
-        self.path = path
-
-    def read(self) -> dict:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
-
-    def save(self, **changes):
-        data = self.read()
-        data.update(changes)
-        write_safely(self.path, json.dumps(data, indent=2, sort_keys=True) + "\n")
-
-    def theme(self) -> str:
-        t = self.read().get("theme")
-        return t if t in dict(THEMES) else THEMES[0][0]
-
-
-def create_app(settings, clock=time.time, background=False) -> FastAPI:
-    """background: start the work a real server does by itself (later steps). The tests leave
-    it off."""
+def create_app(settings, clock=time.time, background=False, entries=None) -> FastAPI:
+    """background: start the work a real server does by itself (release checks of what you
+    follow). The tests leave it off and start what they need; `entries` replaces OS Tracker's
+    list for them."""
     app = FastAPI(title="OS Tracker", version=__version__, docs_url=None, redoc_url=None,
                   openapi_url=None)
     sessions = SessionStore(settings.web_dir / "sessions.json", clock, settings.user,
@@ -117,8 +93,13 @@ def create_app(settings, clock=time.time, background=False) -> FastAPI:
     lockout = LockOut(clock)
     prefs = WebPrefs(settings.web_dir / "webui.json")
     templates = Jinja2Templates(directory=str(HERE / "templates"))
+    backend = Backend(settings, entries)
+    checker = Checker(backend, settings.web_dir / "releases.json", clock)
     app.state.settings, app.state.sessions, app.state.lockout, app.state.prefs = \
         settings, sessions, lockout, prefs
+    app.state.backend, app.state.checker = backend, checker
+    if background:
+        checker.check_stale()
 
     def current_user(request: Request) -> str | None:
         if not settings.auth:
@@ -209,17 +190,65 @@ def create_app(settings, clock=time.time, background=False) -> FastAPI:
             return PlainTextResponse("No such theme.", status_code=400)
         prefs.save(theme=theme)
         # only back to a page of this site
-        back = back if back.startswith("/") and not back.startswith("//") else "/"
+        back = back if back.startswith("/") and not back.startswith(("//", "/\\")) else "/"
         return RedirectResponse(back, status_code=303)
 
-    # -- the pages (filled in by the later build steps) --
+    # -- the Catalogue --
+    @app.get("/")
+    def show_catalogue(request: Request, kind: str = "", id: str = "", channel: str = "", line: str = ""):
+        checker.check_stale()                 # old or missing results: checked in the background
+        ctx = catalogue.context(backend, checker, prefs, kind[:20], id[:60], channel[:20], line[:40], clock)
+        if request.headers.get("hx-request"):     # the page refreshing itself while checks run
+            return templates.TemplateResponse(request, "_catalogue.html", dict(ctx, picked=bool(id)))
+        return page(request, "catalogue.html", title="Catalogue", active="/", picked=bool(id), **ctx)
+
+    def back_to(request: Request, fallback="/"):
+        """The page a button was pressed on (its address in Referer), else `fallback`."""
+        ref = urlsplit(request.headers.get("referer", ""))
+        if ref.path.startswith("/") and not ref.path.startswith(("//", "/\\")):
+            return ref.path + (f"?{ref.query}" if ref.query else "")
+        return fallback
+
+    @app.post("/check")
+    def check_all(request: Request):
+        checker.check_all()
+        return RedirectResponse(back_to(request), status_code=303)
+
+    @app.post("/check/{eid}")
+    def check_one(request: Request, eid: str):
+        if eid not in backend.followed():
+            return PlainTextResponse("You don't follow that system.", status_code=404)
+        checker.check(eid)
+        return RedirectResponse(back_to(request), status_code=303)
+
+    @app.post("/seen")
+    def seen(request: Request):
+        catalogue.mark_seen(backend, checker, prefs)
+        return RedirectResponse(back_to(request), status_code=303)
+
+    @app.get("/notes/{eid}")
+    def show_notes(request: Request, eid: str, line: str = ""):
+        follow = backend.followed().get(eid)
+        r = checker.result(eid, follow) if follow else None
+        if r is None:
+            return PlainTextResponse("No release information for that system yet.", status_code=404)
+        entry = backend.entries[eid]
+        lines = r["summary"]["lines"]
+        l = next((x for x in lines if x["line"] == line), lines[0] if lines else None)
+        if l is None:
+            return PlainTextResponse("No release information for that system yet.", status_code=404)
+        return page(request, "notes.html", title=f"{entry['name']} {l['version']}", active="/",
+                    entry=entry, eid=eid, release=l, notes=notes.render(l["notes"]) if l["notes"] else "",
+                    back=catalogue._link(id=eid, channel=l["channel"], line=l["line"]))
+
+    # -- the other pages (filled in by the later build steps) --
     def placeholder(path, title, step):
         def route(request: Request):
             return page(request, "placeholder.html", title=title, active=path, step=step)
         route.__name__ = f"page_{title.lower()}"
         app.get(path)(route)
 
-    for path, title, step in (("/", "Catalogue", 2), ("/follow", "Follow", 4), ("/files", "Files", 5),
+    for path, title, step in (("/follow", "Follow", 4), ("/files", "Files", 5),
                               ("/downloads", "Downloads", 3), ("/settings", "Settings", 6)):
         placeholder(path, title, step)
 

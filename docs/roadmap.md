@@ -119,10 +119,12 @@ identity provider. A light theme if someone asks for it.
         fonts, Dockerfile on `ostracker:0.2.0`, entrypoint (PUID / PGID, password required),
         CI (tests, then the image built and smoke-tested; `:dev` from every push to main),
         Dependabot.
-  - [ ] **2. Catalogue (read-only):** the list of systems and what you follow (from
+  - [x] **2. Catalogue (read-only):** the list of systems and what you follow (from
         `settings.json`), release checks in the background, what's on disk, the release lines,
         the files and their checks, Notes, New since your last visit. Update buttons grayed
-        out until step 3.
+        out until step 3. Found on the way: OS Tracker's sources give no release notes and,
+        except Arch, no release dates, so the Released column and the Notes button appear only
+        when there's something to show; a "Supported to" column shows the end-of-life dates.
   - [ ] **3. Downloads:** the queue (OS Tracker's `process.run` in the collection lock), live
         progress, pause / resume / cancel, Update / Update all (asks first), the activity log.
   - [ ] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to

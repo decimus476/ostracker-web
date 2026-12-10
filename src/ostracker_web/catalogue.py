@@ -1,0 +1,308 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Catalogue page: the followed systems of one kind on the left, the chosen one on the right
+(its release lines, then the files of one line), and "New since your last visit" on top.
+
+Everything is worked out here from three things: OS Tracker's settings (what you follow), the
+last release check of each system (releases.Checker) and what's in its folder (the manifest).
+The template only shows it.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from urllib.parse import urlencode, urlsplit
+
+from ostracker import tracker as T
+
+CHANNEL_NAMES = {"stable": "Stable", "testing": "Testing", "rolling": "Rolling"}
+CPU_NAMES = {"x86-64": "x86-64", "arm64": "ARM64", "riscv64": "RISC-V", "other": "other"}
+
+
+def human(n) -> str:
+    """A size in readable form ("754 MB"), "" when unknown."""
+    if not n:
+        return ""
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit in ("B", "KB", "MB") else f"{n:.1f} {unit}"
+        n /= 1000
+    return ""
+
+
+def when(ts, clock=time.time) -> str:
+    """"04:00 today", "yesterday 04:00", or "2026-12-01 04:00" (this server's time zone)."""
+    if not ts:
+        return ""
+    t, now = time.localtime(ts), time.localtime(clock())
+    hm = time.strftime("%H:%M", t)
+    days = (time.mktime(now[:3] + (0, 0, 0, 0, 0, -1)) - time.mktime(t[:3] + (0, 0, 0, 0, 0, -1))) // 86400
+    if days == 0:
+        return f"{hm} today"
+    if days == 1:
+        return f"yesterday {hm}"
+    return time.strftime("%Y-%m-%d %H:%M", t)
+
+
+def fingerprint(entry) -> str:
+    """The first signing key's fingerprint, shortened as people quote it: "DF9B 9C49 EAA9 2984"."""
+    keys = entry.get("keys") or {}
+    fps = keys.get("fingerprints") or []
+    if not fps:
+        return ""
+    fp = fps[0].replace(" ", "").upper()[:16]
+    return " ".join(fp[i:i + 4] for i in range(0, len(fp), 4))
+
+
+def host(url) -> str:
+    h = urlsplit(url or "").hostname or ""
+    return h[4:] if h.startswith("www.") else h
+
+
+@dataclass
+class Tag:
+    text: str
+    tone: str = "muted"            # muted / accent / ok / warn / bad (the CSS class)
+
+
+@dataclass
+class Row:
+    """A system in the list on the left."""
+    eid: str
+    name: str
+    label: str = ""                # the newest version, or "Checking..."
+    tone: str = "muted"            # accent when there's something to download, bad on a problem
+    selected: bool = False
+
+
+@dataclass
+class LineRow:
+    line: str
+    latest: str = ""
+    released: str = ""
+    end: str = ""                  # supported to (YYYY-MM-DD), for stable lines that have a date
+    on_disk: str = ""
+    archive: str = ""
+    keep: str = ""
+    keep_tone: str = ""
+    tag: Tag = None
+    selected: bool = False
+    href: str = ""
+
+
+@dataclass
+class FileRow:
+    name: str
+    kind: str
+    size: str
+    check: str
+    tone: str = "muted"
+    title: str = ""
+    alongside: bool = False
+
+
+@dataclass
+class Detail:
+    eid: str
+    name: str
+    home: str
+    home_host: str
+    key: str
+    channels: list = field(default_factory=list)    # [(name, href, active)]
+    lines: list = field(default_factory=list)       # [LineRow]
+    files_title: str = ""
+    files: list = field(default_factory=list)       # [FileRow]
+    editions: str = ""
+    errors: list = field(default_factory=list)      # [text]
+    checked: str = ""
+    checking: bool = False
+    never_checked: bool = False
+    notes_href: str = ""           # only when there are notes or a release page to show
+    show_released: bool = False    # a column only when some line has a date (most sources give none)
+    show_end: bool = False
+    channel: str = ""
+    line: str = ""
+
+
+def _link(**q) -> str:
+    return "/?" + urlencode({k: v for k, v in q.items() if v})
+
+
+def _newest(result) -> str:
+    lines = (result or {}).get("summary", {}).get("lines", [])
+    stable = [l for l in lines if l["channel"] == "stable"]
+    return (stable or lines or [{}])[0].get("version", "")
+
+
+def _has_new(result) -> bool:
+    return any(f["need"] for l in (result or {}).get("summary", {}).get("lines", []) for f in l["files"])
+
+
+def whats_new(backend, checker, prefs, followed):
+    """("New since your last visit" items [(text, tone)], whether there's anything to mark).
+    The first visit records what there is without calling it new, and so does a newly followed
+    system: only a version that changed after that counts."""
+    seen = prefs.seen()
+    first = seen is None
+    seen = dict(seen or {})
+    now, items = {}, []
+    for eid, follow in followed.items():
+        r = checker.result(eid, follow)
+        if r is None:
+            continue
+        name = backend.entries[eid]["name"]
+        s = r["summary"]
+        for l in s["lines"]:
+            key = f"{eid}/{l['line']}"
+            now[key] = l["version"]
+            if not first and key in seen and seen[key] != l["version"]:
+                items.append((f"{name} {l['version']}", "accent"))
+        for line in s["ended"]:
+            key = f"{eid}/{line}"
+            now[key] = "end of life"
+            if not first and key in seen and seen[key] != "end of life":
+                items.append((f"{name} {line} reached its end of life", "warn"))
+    added = {k: v for k, v in now.items() if k not in seen}
+    if first or added:
+        prefs.save(seen={**seen, **added})
+    return items, now
+
+
+def mark_seen(backend, checker, prefs):
+    _, now = whats_new(backend, checker, prefs, backend.followed())
+    prefs.save(seen={**(prefs.seen() or {}), **now})
+
+
+def context(backend, checker, prefs, kind="", eid="", channel="", line="", clock=time.time) -> dict:
+    settings = backend.os_settings()
+    followed = backend.followed(settings)
+    entries = backend.entries
+    kinds = backend.kinds()
+    if eid in followed:
+        kind = entries[eid]["kind"]
+    if kind not in dict(kinds):
+        kind = next((k for k, _ in kinds if any(entries[e]["kind"] == k for e in followed)),
+                    kinds[0][0] if kinds else "linux")
+    tabs = [(k, name, sum(entries[e]["kind"] == k for e in followed), k == kind) for k, name in kinds]
+
+    mine = sorted((e for e in followed if entries[e]["kind"] == kind), key=lambda e: entries[e]["name"].lower())
+    if eid not in mine:
+        eid = mine[0] if mine else ""
+    sections = []
+    for section, sname in T.SECTIONS.items():
+        rows = []
+        for e in mine:
+            if entries[e]["section"] != section:
+                continue
+            r = checker.result(e, followed[e])
+            row = Row(e, entries[e]["name"], selected=e == eid)
+            if r is None:
+                row.label = "checking" if checker.busy(e) else ""
+            elif r["summary"]["errors"] and not r["summary"]["lines"]:
+                row.label, row.tone = "PROBLEM", "bad"
+            else:
+                row.label = _newest(r)
+                if _has_new(r):
+                    row.label, row.tone = f"{row.label} NEW", "accent"
+            rows.append(row)
+        if rows:
+            sections.append((sname, rows))
+
+    items, _ = whats_new(backend, checker, prefs, followed)
+    checked = [r["checked"] for e in followed if (r := checker.result(e, followed[e]))]
+    return dict(kind=kind, tabs=tabs, sections=sections, followed=bool(followed),
+                detail=detail(backend, checker, settings, eid, channel, line, clock) if eid else None,
+                news=items, checked=when(min(checked), clock) if checked else "",
+                checking=checker.busy(), collection_missing=backend.collection_missing(),
+                updates=sum(_has_new(checker.result(e, followed[e])) for e in followed))
+
+
+def detail(backend, checker, settings, eid, channel="", line="", clock=time.time) -> Detail:
+    entry = backend.entries[eid]
+    follow = settings["follow"][eid]
+    result = checker.result(eid, follow)
+    s = (result or {}).get("summary") or {"lines": [], "waiting": [], "ended": [], "errors": []}
+    disk = backend.on_disk(eid, settings)
+    d = Detail(eid, entry["name"], entry.get("home", ""), host(entry.get("home")), fingerprint(entry),
+               checked=when(result["checked"], clock) if result else "", checking=checker.busy(eid),
+               never_checked=result is None)
+    followed_channels = [c for c in T.CHANNELS if c in (follow.get("channels") or [T.first_channel(entry)])]
+    channel = channel if channel in followed_channels else followed_channels[0]
+    d.channel = channel
+    if len(followed_channels) > 1:
+        d.channels = [(CHANNEL_NAMES[c], _link(id=eid, channel=c), c == channel) for c in followed_channels]
+    d.errors = [msg if ch == "all" else f"{CHANNEL_NAMES.get(ch, ch)}: {msg}"
+                for ch, msg in s["errors"] if ch in (channel, "all")]
+    eds = {ed["id"]: ed["name"] for ed in entry["editions"]}
+    d.editions = ", ".join(eds[e] for e in follow.get("editions") or [T.main_edition(entry)] if e in eds)
+
+    # the release lines of this channel: from the check, then lines that are only on disk
+    found = [l for l in s["lines"] if l["channel"] == channel]
+    waiting = {w["line"]: w for w in s["waiting"] if w["channel"] == channel}
+    names = [l["line"] for l in found] + [w for w in waiting if w not in {l["line"] for l in found}]
+    for ln, dl in disk.items():
+        if ln not in names and (dl.channel == channel or (not dl.channel and ln[:1].isdigit() and channel == "stable")):
+            names.append(ln)
+    if line not in names:
+        line = names[0] if names else ""
+    d.line = line
+    for ln in names:
+        l = next((x for x in found if x["line"] == ln), None)
+        w = waiting.get(ln)
+        dl = disk.get(ln)
+        row = LineRow(ln, selected=ln == line, href=_link(id=eid, channel=channel, line=ln))
+        if l:
+            row.latest, row.released, row.end = l["version"], l["date"], l.get("end") or ""
+        elif w:
+            row.latest = w["version"]
+        if dl:
+            row.on_disk = dl.version
+            if dl.archived:
+                row.archive = f"{dl.archived} · {human(dl.archived_bytes)}"
+        keep = settings["keep"].get(f"{eid}/{ln}")
+        if keep is not None:
+            row.keep = f"Keep {keep}"
+        elif dl and dl.archived:
+            row.keep, row.keep_tone = "Not set", "warn"
+        if ln in s["ended"]:
+            row.tag = Tag("END OF LIFE", "warn")
+        elif l and any(f["need"] for f in l["files"]):
+            row.tag = Tag("UPDATE", "accent")
+        elif w:
+            row.tag = Tag(f"NEXT ON {w['due']}", "muted")
+        elif l:
+            row.tag = Tag("UP TO DATE", "ok")
+        d.lines.append(row)
+    d.show_released = any(r.released for r in d.lines)
+    d.show_end = any(r.end for r in d.lines)
+
+    # the files of the chosen line
+    l = next((x for x in found if x["line"] == line), None)
+    dl = disk.get(line)
+    if l:
+        cpus = sorted({f["cpu"] for f in l["files"]}, key=lambda c: list(CPU_NAMES).index(c) if c in CPU_NAMES else 9)
+        d.files_title = f"{l['version']} files" + (f" · {', '.join(CPU_NAMES.get(c, c) for c in cpus)}" if cpus else "")
+        if l["notes"] or l["url"]:
+            d.notes_href = f"/notes/{eid}?" + urlencode({"line": line})
+        for f in l["files"]:
+            rec = (dl.files if dl else {}).get(f"{line}/{f['name']}")
+            row = FileRow(f["name"], eds.get(f["edition"], f["edition"]), human(f["size"]), "", title=f["check"])
+            if f["need"] or rec is None:
+                row.check, row.tone = "Not downloaded yet", "accent"
+            else:
+                sig = rec.get("signature") or ""
+                if sig == "ok":
+                    row.check, row.tone = "SHA256 OK · SIG OK", "ok"
+                elif sig.startswith(T.NOT_CHECKED):
+                    row.check, row.tone, row.title = "SHA256 OK · SIG NOT CHECKED", "warn", sig
+                else:
+                    row.check, row.tone = "SHA256 OK", "ok"
+            d.files.append(row)
+    elif dl and dl.files:
+        d.files_title = f"{dl.version} files (on disk)"
+        for rp, rec in sorted(dl.files.items()):
+            d.files.append(FileRow(rp.split("/", 1)[-1], eds.get(rec.get("edition", ""), rec.get("edition", "")),
+                                   "", "On disk", "muted"))
+    if dl and dl.sidecars:
+        d.files.append(FileRow(", ".join(sorted(dl.sidecars)), "Alongside", "", "Saved", "ok", alongside=True))
+    return d

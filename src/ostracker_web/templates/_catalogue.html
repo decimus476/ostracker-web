@@ -1,0 +1,115 @@
+{# The Catalogue: reloaded every few seconds while release checks run (htmx). #}
+<div id="catalogue" class="catalogue{% if picked %} picked{% endif %}"
+  {% if checking %}hx-get="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="kindbar">
+    <nav class="kinds" aria-label="Kinds">
+      {% for k, name, count, on in tabs %}
+      <a href="/?kind={{ k }}"{% if on %} aria-current="page"{% endif %}>{{ name }} <span class="m count">{{ count }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="grow"></div>
+    <span class="small muted">{% if checking %}Checking…{% elif checked %}Checked {{ checked }}{% endif %}</span>
+    <form method="post" action="/check"><button class="b small"{% if not followed %} disabled{% endif %}>Check all</button></form>
+    <button class="b small primary" disabled title="Downloads come in build step 3">Update all{% if updates %} ({{ updates }}){% endif %}</button>
+  </div>
+  {% if collection_missing %}
+  <div class="banner bad" role="alert">The collection folder isn't there: check the container's <span class="m raw">/data</span> volume.</div>
+  {% endif %}
+  {% if news %}
+  <div class="news">
+    <span class="cap strong">New since your last visit</span>
+    {% for text, tone in news %}{% if not loop.first %}<span class="muted">·</span>{% endif %}<span class="{{ tone }}">{{ text }}</span>{% endfor %}
+    <div class="grow"></div>
+    <form method="post" action="/seen"><button class="b small">Mark as seen</button></form>
+  </div>
+  {% endif %}
+  {% if not followed %}
+  <main class="narrow welcome">
+    <h1>Welcome to OS Tracker</h1>
+    <p>You don't follow any systems yet. The Follow page comes in a later build step; until then,
+      choose them with the command line inside the container, for example:</p>
+    <pre class="m raw">docker exec ostracker-web python3 /app/ostracker.py follow debian --edition netinst</pre>
+    <p class="muted"><span class="m raw">list</span> shows every system, <span class="m raw">explain &lt;id&gt; --all</span> its editions and channels.</p>
+  </main>
+  {% else %}
+  <div class="split">
+    <aside class="systems">
+      {% for sname, rows in sections %}
+      <div class="cap section">{{ sname }}</div>
+      {% for r in rows %}
+      <a class="li{% if r.selected %} on{% endif %}" href="/?id={{ r.eid }}"{% if r.selected %} aria-current="true"{% endif %}><span>{{ r.name }}</span><span class="m {{ r.tone }}">{{ r.label }}</span></a>
+      {% endfor %}
+      {% endfor %}
+      {% if not sections %}<p class="muted small pad">You don't follow any systems of this kind.</p>{% endif %}
+    </aside>
+    {% if detail %}{% set d = detail %}
+    <main class="detail">
+      <a class="back" href="/?kind={{ kind }}">Back to the list</a>
+      <div class="head">
+        <div class="title">
+          <h1>{{ d.name }}</h1>
+          <div class="small muted">{% if d.home %}<a href="{{ d.home }}" target="_blank" rel="noopener noreferrer">{{ d.home_host }}</a>{% endif %}{% if d.key %} · signed by <span class="m raw">{{ d.key }}</span>{% endif %}</div>
+        </div>
+        <div class="grow"></div>
+        {% if d.channels %}
+        <nav class="segment" aria-label="Channel">
+          {% for name, href, on in d.channels %}<a href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+        </nav>
+        {% endif %}
+        <a class="b" href="/files">Files</a>
+        {% if d.notes_href %}<a class="b" href="{{ d.notes_href }}">Notes</a>{% endif %}
+        <button class="b" disabled title="The Follow page comes in build step 4">Unfollow</button>
+        <button class="b primary" disabled title="Downloads come in build step 3">Update</button>
+      </div>
+      {% for e in d.errors %}
+      <div class="banner bad" role="alert"><span>Couldn't check: {{ e }}</span>
+        <form method="post" action="/check/{{ d.eid }}"><button class="b small">Retry</button></form></div>
+      {% endfor %}
+      {% if d.never_checked %}
+      <p class="muted">{% if d.checking %}Checking for the newest release…{% else %}Not checked yet.{% endif %}</p>
+      {% endif %}
+      {% if d.lines %}
+      <section>
+        <h2>Release lines</h2>
+        <div class="scroll">
+        <table class="t lines">
+          <thead><tr><th scope="col">Line</th><th scope="col">Latest</th>{% if d.show_released %}<th scope="col">Released</th>{% endif %}{% if d.show_end %}<th scope="col">Supported to</th>{% endif %}<th scope="col">On disk</th><th scope="col">Archive</th><th scope="col">Keep</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            {% for r in d.lines %}
+            <tr{% if r.selected %} class="on"{% endif %}>
+              <th scope="row"><a href="{{ r.href }}">{{ r.line }}</a></th>
+              <td class="m" data-label="Latest">{{ r.latest }}</td>{% if d.show_released %}<td class="m" data-label="Released">{{ r.released }}</td>{% endif %}{% if d.show_end %}<td class="m" data-label="Supported to">{{ r.end }}</td>{% endif %}
+              <td class="m" data-label="On disk">{{ r.on_disk }}</td><td class="m" data-label="Archive">{{ r.archive }}</td>
+              <td class="{{ r.keep_tone }}" data-label="Keep">{{ r.keep }}</td>
+              <td>{% if r.tag %}<span class="tag {{ r.tag.tone }}">{{ r.tag.text }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </section>
+      {% endif %}
+      {% if d.files %}
+      <section>
+        <div class="sechead"><h2>{{ d.files_title }}</h2><span class="small muted">Editions you follow: {{ d.editions }}</span></div>
+        <div class="scroll">
+        <table class="t files">
+          <thead><tr><th scope="col">File</th><th scope="col">Kind</th><th scope="col">Size</th><th scope="col">Check</th></tr></thead>
+          <tbody>
+            {% for f in d.files %}
+            <tr{% if f.alongside %} class="alongside"{% endif %}>
+              <td class="m raw name">{{ f.name }}</td><td>{{ f.kind }}</td><td class="m">{{ f.size }}</td>
+              <td class="m small {{ f.tone }}"{% if f.title %} title="{{ f.title }}"{% endif %}>{{ f.check }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </section>
+      {% endif %}
+      {% if d.checked %}<div class="small muted checked">Checked {{ d.checked }}.{% if not d.errors %} <form class="inline" method="post" action="/check/{{ d.eid }}"><button class="linkish">Check again</button></form>{% endif %}</div>{% endif %}
+    </main>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

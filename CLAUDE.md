@@ -22,11 +22,17 @@ run time.
 | `src/ostracker_web/__main__.py` | `python3 -m ostracker_web`: checks the settings, starts Uvicorn. |
 | `src/ostracker_web/settings.py` | Settings from the environment (`OSTRACKER_WEB_*`, `OSTRACKER_DATA`, `OSTRACKER_CONFIG`) and `write_safely`. |
 | `src/ostracker_web/auth.py` | Sign-in: password check, sessions (`/config/web/sessions.json`), the wrong-password lock-out. |
-| `src/ostracker_web/app.py` | `create_app()`: the FastAPI app, the checks every request passes (origin, sign-in, security headers), the pages, the theme switch, `WebPrefs` (`/config/web/webui.json`). |
+| `src/ostracker_web/app.py` | `create_app()`: the FastAPI app, the checks every request passes (origin, sign-in, security headers), the pages and their routes, the theme switch. |
+| `src/ostracker_web/prefs.py` | `WebPrefs`: the web UI's own choices (`/config/web/webui.json`: theme, what was seen for New since your last visit). |
+| `src/ostracker_web/backend.py` | `Backend`: OS Tracker's list, its `settings.json` (read fresh each time: the command line may change it; the main folder is always `/data`), what's on disk per release line. |
+| `src/ostracker_web/releases.py` | `Checker`: release checks (OS Tracker's `plan()`) in the background, a few at a time, kept in `/config/web/releases.json`; older than 6 hours = checked again. |
+| `src/ostracker_web/catalogue.py` | The Catalogue page worked out as plain data (rows, release lines, files, tags, New since your last visit); the templates only show it. |
+| `src/ostracker_web/notes.py` | Release notes as safe HTML (copied from emutracker-web). |
 | `src/ostracker_web/templates/` | Jinja templates: `base.html`, `_page.html` (top bar, phone tab bar), `_themes.html`, one per page. |
 | `src/ostracker_web/static/` | `css/app.css` (both themes as CSS variables), `js/htmx.min.js` (pinned), `fonts/` (IBM Plex, JetBrains Mono; OFL). |
 | `docker/` | `Dockerfile` (`FROM ghcr.io/decimus476/ostracker:<version>`), `entrypoint.sh` (PUID / PGID), `compose.yaml`. |
 | `tests/` | `_env.py` (imported first by every test: paths, throwaway folders), one file per area. |
+| `flake.nix` | `nix develop`: a shell for running it and the tests from source (NixOS). |
 | `scripts/changelog.py` | Release notes from `CHANGELOG.md` (the workflow uses it). |
 | `.github/workflows/build.yml` | Tests, then the image built and smoke-tested; `:dev` from main; a `v*` tag publishes the image and the GitHub release. |
 
@@ -35,10 +41,16 @@ run time.
 - Tests (standard `unittest`, offline, a second or two). They need FastAPI and friends; here
   that's done with uv:
   `uv run -q --python 3.12 --with-requirements requirements.txt --with-requirements requirements-dev.txt python -m unittest discover -s tests`
-  Later steps import OS Tracker's backend from `../ostracker/src` (or `OSTRACKER_CORE_SRC`).
+  They import OS Tracker's backend from `../ostracker/src` (or `OSTRACKER_CORE_SRC`).
+- On NixOS (the maintainer's machine) use the flake instead of uv: `nix develop` gives Python
+  with the web app's packages from nixpkgs and sets `PYTHONPATH` to `src` and
+  `../ostracker/src`. Tests: `nix develop -c python3 -m unittest discover -s tests`.
+  (Nix only sees files git knows about: a new file must be `git add`ed first.)
 - Run it by hand: the same `uv run ...` with
-  `OSTRACKER_WEB_PASSWORD=test OSTRACKER_DATA=/tmp/x/data OSTRACKER_CONFIG=/tmp/x/config PYTHONPATH=src:../ostracker/src python -m ostracker_web`,
-  then open http://localhost:8356. Use throwaway folders.
+  `OSTRACKER_WEB_PASSWORD=test OSTRACKER_DATA=/tmp/x/data OSTRACKER_CONFIG=/tmp/x/config PYTHONPATH=src:../ostracker/src python -m ostracker_web`
+  (on NixOS: `nix develop -c env OSTRACKER_WEB_PASSWORD=test OSTRACKER_DATA=/tmp/x/data OSTRACKER_CONFIG=/tmp/x/config python3 -m ostracker_web`),
+  then open http://localhost:8356. Use throwaway folders. OS Tracker's command line works on
+  the same settings with `XDG_CONFIG_HOME=/tmp/x/config python3 ../ostracker/ostracker.py ...`.
 - The image: `docker build -f docker/Dockerfile -t ostracker-web .` (CI builds and tries it).
 - CI lint: `actionlint .github/workflows/build.yml`.
 

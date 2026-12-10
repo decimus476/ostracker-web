@@ -1,0 +1,16 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="narrow notes">
+  <a class="back always" href="{{ back }}">Back to {{ entry.name }}</a>
+  <div>
+    <h1>{{ entry.name }} {{ release.version }}</h1>
+    <p class="small muted">{% if release.date %}Released {{ release.date }}{% endif %}{% if release.url %}{% if release.date %} · {% endif %}<a href="{{ release.url }}" target="_blank" rel="noopener noreferrer">The release's page</a>{% endif %}</p>
+  </div>
+  {% if notes %}
+  <div class="markdown">{{ notes }}</div>
+  {% else %}
+  <p>{{ entry.name }} publishes no release notes where OS Tracker looks.
+    {% if release.url %}<a href="{{ release.url }}" target="_blank" rel="noopener noreferrer">The release's page</a>{% elif entry.home %}<a href="{{ entry.home }}" target="_blank" rel="noopener noreferrer">{{ entry.name }}'s website</a>{% endif %} may say what's new.</p>
+  {% endif %}
+</main>
+{% endblock %}
