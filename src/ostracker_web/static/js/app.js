@@ -23,6 +23,19 @@
     }, 2000);
   }
 
+  // The Files page's content, drawn again (Verify all's progress, a download finished), but
+  // not while you're typing in its filter. At most once a second.
+  var redrawingFiles = null;
+  function redrawFiles() {
+    var files = document.getElementById("files");
+    if (!files || !window.htmx || redrawingFiles) return;
+    redrawingFiles = setTimeout(function () {
+      redrawingFiles = null;
+      if (files.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+      window.htmx.ajax("GET", location.pathname + location.search, { target: "#files", swap: "innerHTML" });
+    }, 1000);
+  }
+
   // Server-Sent Events: the server sends the queue, the activity log and the Catalogue's
   // bottom line again when they change. The browser reconnects by itself when the
   // connection ends (the server ends it every few minutes).
@@ -45,6 +58,7 @@
       fill("activity", JSON.parse(e.data).html);
     });
     source.addEventListener("catalogue", redrawCatalogue);
+    source.addEventListener("files", redrawFiles);
   });
 
   // ---- The Follow page: kind tabs, the filter, the save bar's count of changes ----
@@ -113,5 +127,11 @@
   document.addEventListener("DOMContentLoaded", function () {
     var form = document.querySelector("[data-follow-form]");
     if (form) setUpFollow(form);
+  });
+
+  // The Files page: a new sort applies at once (the filter applies with Enter or the button)
+  document.addEventListener("change", function (e) {
+    var form = e.target.closest("[data-files-filter]");
+    if (form && e.target.name === "sort") form.submit();
   });
 })();

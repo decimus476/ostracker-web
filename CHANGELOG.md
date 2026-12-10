@@ -17,3 +17,8 @@ What's new in each version of ostracker-web (OS Tracker in the browser).
 - Follow: choose the systems you follow, their channels, editions and release lines, the CPU
   types, and how many old versions to keep (for everything, or per line), all saved to the
   same settings as OS Tracker's command line. Unfollow is also on the Catalogue.
+- Files: everything in the collection, grouped by system (followed or not), with each file's
+  version, size, date and last check. Verify all checks every file against its recorded
+  checksum; Trim now removes the old versions past their keep counts (it says what it frees
+  first); Delete removes a file or all of a system's (and can unfollow it too). Filter by
+  name, show current or older files, sort by size or age.

@@ -1,0 +1,84 @@
+{% set v = verify %}
+<div class="pagehead">
+  <div class="title">
+    <h1>Files</h1>
+    <div class="small muted">Everything in <span class="m raw">{{ root }}</span>{% if totals.files %} · {{ totals.files }} file{{ "" if totals.files == 1 else "s" }} from {{ systems }} system{{ "" if systems == 1 else "s" }} · <span class="m">{{ human(totals.current + totals.older) }}</span> (current <span class="m">{{ human(totals.current) or "0 B" }}</span>, older <span class="m">{{ human(totals.older) or "0 B" }}</span>){% endif %}</div>
+  </div>
+  <div class="grow"></div>
+  {% if totals.files %}
+  <form method="post" action="/files/verify"><button class="b"{% if v and v.running %} disabled{% endif %}>Verify all</button></form>
+  {% if trims %}<a class="b" href="/files/trim">Trim now (frees {{ human(frees) }})</a>{% else %}<button class="b" disabled title="Every release line is within its keep count">Trim now</button>{% endif %}
+  {% endif %}
+</div>
+{% if done == "delete" %}<div class="banner ok" role="status">Deleted {{ n }} file{{ "" if n == 1 else "s" }}{% if freed %}, {{ human(freed) }} freed{% endif %}.</div>
+{% elif done == "trim" %}<div class="banner ok" role="status">{% if n %}Trimmed: removed {{ n }} old version{{ "" if n == 1 else "s" }}{% if freed %}, {{ human(freed) }} freed{% endif %}.{% else %}Nothing to trim.{% endif %}</div>{% endif %}
+{% if v %}
+<div class="banner verify" role="status">
+  {% if v.running %}<span class="accent">{{ v.text }}…</span>
+  {% else %}
+  <span class="{{ 'bad' if v.problems or v.error else 'ok' }} strong">Last verify: {{ v.ok }} file{{ "" if v.ok == 1 else "s" }} OK</span>
+  {% if v.unknown %}<span class="muted">{{ v.unknown }} without a checksum to check</span>{% endif %}
+  {% for eid, path, state in v.problems[:5] %}<span class="bad">{{ state }}: <span class="m raw">{{ path.rsplit("/", 1)[-1] }}</span></span>{% endfor %}
+  {% if v.problems|length > 5 %}<span class="bad">and {{ v.problems|length - 5 }} more</span>{% endif %}
+  {% if v.problems %}<span class="muted small">FAILED = not the file that was downloaded (damaged or replaced): delete it, then Update downloads a current one again. MISSING = recorded but gone.</span>{% endif %}
+  {% if v.error %}<span class="bad">Stopped early: {{ v.error }}</span>{% endif %}
+  <span class="grow"></span><span class="muted">{{ v.when }}</span>
+  {% endif %}
+</div>
+{% endif %}
+{% if systems %}
+<form class="filters" method="get" action="/files" data-files-filter>
+  <label class="cap filter">Filter
+    <input type="search" name="q" value="{{ q }}" placeholder="System, version or file name" autocomplete="off">
+  </label>
+  <nav class="segment" aria-label="Show">
+    {% for key, label in shows %}<a href="{{ files_link(here, show=key) }}"{% if key == show %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  <input type="hidden" name="show" value="{{ show }}">
+  {% if only %}<input type="hidden" name="id" value="{{ only }}">{% endif %}
+  <label class="pair"><span class="muted">Sort</span>
+    <select name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <button class="b small">Filter</button>
+  {% if only or q %}<a class="small" href="{{ files_link(here, q='', id='') }}">Every system</a>{% endif %}
+</form>
+{% endif %}
+{% if not systems %}
+<p class="muted">Nothing has been downloaded yet. Follow systems on the <a href="/follow">Follow</a> page, then Update them on the Catalogue.</p>
+{% elif not groups %}
+<p class="muted">No files match.</p>
+{% else %}
+<div class="scroll">
+<table class="t filelist">
+  <thead><tr>
+    <th scope="col">File</th><th scope="col">Version</th><th scope="col">Size</th>
+    <th scope="col">Downloaded</th><th scope="col">Check</th><th scope="col"><span class="sr">Actions</span></th>
+  </tr></thead>
+  {% for g in groups %}
+  <tbody id="g-{{ g.eid }}">
+    <tr class="group">
+      <th colspan="5" scope="colgroup">{{ g.name }} <span class="m small muted">· <span class="raw">{{ g.folder }}</span> · {{ g.count }} file{{ "" if g.count == 1 else "s" }} · {{ human(g.size) or "0 B" }}</span>
+        {% if not g.followed %} <span class="tag warn">NOT FOLLOWED</span>{% endif %}
+        {% if g.busy %} <span class="tag accent">DOWNLOADING</span>{% endif %}</th>
+      <td class="actions">{% if g.busy %}<button class="b small danger" disabled title="Downloading now">Delete all</button>{% else %}<a class="b small danger" href="/files/delete?id={{ g.eid|urlencode }}&amp;all=1">Delete all</a>{% endif %}</td>
+    </tr>
+    {% set shown = g.files if opened == g.eid or g.files|length <= fold + 1 else g.files[:fold] %}
+    {% for f in shown %}
+    <tr{% if f.older %} class="older"{% endif %}>
+      <td data-label="File">{% if f.tag %}<span class="tag {{ f.tag.tone }}">{{ f.tag.text }}</span> {% endif %}<span class="m raw">{{ f.name }}</span></td>
+      <td class="m" data-label="Version">{{ f.version }}</td>
+      <td class="m" data-label="Size">{{ human(f.size) or "0 B" }}</td>
+      <td class="m" data-label="Downloaded">{{ f.date }}</td>
+      <td class="m small" data-label="Check">{% if f.check %}<span class="{{ f.check.tone }}">{{ f.check.text }}</span>{% else %}<span class="muted">Not verified</span>{% endif %}</td>
+      <td class="actions">{% if g.busy %}<button class="b small danger" disabled title="Downloading now">Delete</button>{% else %}<a class="b small danger" href="/files/delete?id={{ g.eid|urlencode }}&amp;path={{ f.path|urlencode }}">Delete</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    {% if shown|length < g.files|length %}
+    <tr class="more"><td colspan="6"><a href="{{ files_link(here, open=g.eid) }}#g-{{ g.eid }}">Show {{ g.files|length - shown|length }} more</a></td></tr>
+    {% endif %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+<p class="small muted">Checksum and signature files stay beside their images and go with them. <span class="tag warn">TRIM</span> marks what the next trim removes, from the keep counts on the <a href="/follow">Follow</a> page.</p>
+{% endif %}

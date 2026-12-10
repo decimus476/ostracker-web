@@ -15,16 +15,17 @@ import os
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import (JSONResponse, PlainTextResponse, RedirectResponse, Response,
                                StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from ostracker import tracker as T
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from . import __version__, catalogue, downloadview, follow, notes
+from . import __version__, catalogue, downloadview, filespage, follow, notes
 from .activity import ActivityLog, Tee
 from .backend import Backend
 from .jobs import Downloads
@@ -105,12 +106,14 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     checker = Checker(backend, settings.web_dir / "releases.json", clock)
     activity = ActivityLog(clock)
     downloads = Downloads(backend, checker, activity, clock)
+    verifier = filespage.Verifier(backend, settings.web_dir / "verify.json", activity, clock)
     app.state.settings, app.state.sessions, app.state.lockout, app.state.prefs = \
         settings, sessions, lockout, prefs
     app.state.backend, app.state.checker = backend, checker
-    app.state.activity, app.state.downloads = activity, downloads
+    app.state.activity, app.state.downloads, app.state.verifier = activity, downloads, verifier
     app.state.live_seconds = LIVE_SECONDS
     templates.env.globals["human"] = catalogue.human
+    templates.env.globals["files_link"] = filespage.link
     if background:
         # what OS Tracker prints (a source's error and the retry...) also goes to the activity log
         sys.stdout = Tee(activity, sys.__stdout__)
@@ -228,7 +231,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     def back_to(request: Request, fallback="/"):
         """The page a button was pressed on (its address in Referer), else `fallback`."""
         ref = urlsplit(request.headers.get("referer", ""))
-        if ref.path.startswith(("/jobs/", "/update-all")):      # a question: not back to it
+        if ref.path.startswith(("/jobs/", "/update-all", "/files/")):      # a question: not back to it
             return fallback
         if ref.path.startswith("/") and not ref.path.startswith(("//", "/\\")):
             return ref.path + (f"?{ref.query}" if ref.query else "")
@@ -410,6 +413,108 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         downloads.clear_finished()
         return RedirectResponse(back_to(request, "/downloads"), status_code=303)
 
+    # -- the Files page --
+    @app.get("/files")
+    def show_files(request: Request, q: str = "", show: str = "all", sort: str = "system", id: str = "",
+                   open: str = "", done: str = "", n: int = 0, freed: int = 0):
+        ctx = filespage.listing(backend, backend.os_settings(), verifier, downloads, q[:100], show[:20],
+                                sort[:20], id[:60])
+        ctx.update(opened=open[:60], done=done[:20], n=n, freed=freed, error="")
+        if request.headers.get("hx-request"):     # the page refreshing itself (verify, downloads)
+            return templates.TemplateResponse(request, "_files.html", ctx)
+        return page(request, "files.html", title="Files", active="/files", **ctx)
+
+    @app.post("/files/verify")
+    def verify_all(request: Request):
+        verifier.start()
+        return RedirectResponse(back_to(request, "/files"), status_code=303)
+
+    BUSY = ("OS Tracker's command line is working on the collection. Try again when it has finished.")
+
+    @app.get("/files/trim")
+    def ask_trim(request: Request):
+        settings_now = backend.os_settings()
+        todo = sorted(filespage.trim_preview(backend, settings_now).items())
+        names = {eid: (backend.entries.get(eid) or {}).get("name", eid) for (eid, _, _), _ in todo}
+        return page(request, "ask_files.html", title="Trim now?", active="/files", action="trim",
+                    todo=[(names[eid], line, version, size) for (eid, line, version), size in todo],
+                    size=sum(n for _, n in todo), going=bool(downloads.active()), back=back_to(request, "/files"))
+
+    @app.post("/files/trim")
+    def trim_now(request: Request):
+        if downloads.active():
+            return page(request, "ask_files.html", status=409, title="Not now", active="/files",
+                        error="Trim waits until nothing is downloading: a download may be moving files "
+                              "into the archive.", back="/files")
+        try:
+            gone = filespage.trim(backend)
+        except T.FolderBusy:
+            return page(request, "ask_files.html", status=409, title="Not now", active="/files", error=BUSY,
+                        back="/files")
+        size = sum(g[3] for g in gone)
+        activity.add(f"Trim now: removed {len(gone)} old version{'' if len(gone) == 1 else 's'}"
+                     + (f", freed {catalogue.human(size)}" if size else ""))
+        return RedirectResponse(f"/files?done=trim&n={len(gone)}&freed={size}", status_code=303)
+
+    def stored_or_404(eid, path):
+        folder = filespage.folder_of(backend, eid)
+        if folder is None:
+            return None, None, PlainTextResponse("That system has no files.", status_code=404)
+        stored = T.stored_files(folder)
+        if not path:
+            return folder, stored, None
+        f = next((f for f in stored.files if f.path == path), None)
+        if f is None:
+            return folder, stored, PlainTextResponse("No such file.", status_code=404)
+        return folder, stored, None
+
+    @app.get("/files/delete")
+    def ask_delete(request: Request, id: str = "", path: str = "", all: str = ""):
+        folder, stored, refused = stored_or_404(id, "" if all else path)
+        if refused is not None:
+            return refused
+        name = (backend.entries.get(id) or {}).get("name", id)
+        if all:
+            picked = filespage.shown_files(stored)
+        else:
+            picked = [f for f in stored.files if f.path == path]
+            if not picked:
+                return PlainTextResponse("No such file.", status_code=404)
+        return page(request, "ask_files.html", title=f"Delete {'every file of ' + name if all else 'a file'}?",
+                    active="/files", action="delete", eid=id, sysname=name, path=path, all=bool(all),
+                    picked=picked, size=stored.size if all else sum(f.size for f in picked), followed=id in backend.followed(),
+                    going=downloads.active_for(id) is not None, back=back_to(request, "/files"))
+
+    @app.post("/files/delete")
+    def delete_files(request: Request, id: str = Form(""), path: str = Form(""), all: str = Form(""),
+                     unfollow: str = Form(""), back: str = Form("/files")):
+        _folder, _stored, refused = stored_or_404(id, "" if all else path)
+        if refused is not None:
+            return refused
+        if not all and not path:
+            return PlainTextResponse("No such file.", status_code=404)
+        name = (backend.entries.get(id) or {}).get("name", id)
+        if downloads.active_for(id) is not None:
+            return page(request, "ask_files.html", status=409, title="Not now", active="/files",
+                        error=f"{name} is downloading. Cancel its download on the Downloads page first, "
+                              "or wait until it has finished.", back="/files")
+        try:
+            n, size = filespage.delete(backend, id, path, everything=bool(all))
+        except T.FolderBusy:
+            return page(request, "ask_files.html", status=409, title="Not now", active="/files", error=BUSY,
+                        back="/files")
+        except FileNotFoundError:
+            return PlainTextResponse("No such file.", status_code=404)
+        what = f"{n} file{'' if n == 1 else 's'}" if all else path.rsplit("/", 1)[-1]
+        activity.add(f"{name}: deleted {what} ({catalogue.human(size) or '0 B'})")
+        if unfollow and id in backend.followed():
+            follow.unfollow(backend, id)
+            activity.add(f"{name}: no longer followed", log=False)
+        back = urlsplit(_local(back, "/files"))
+        query = [(k, v) for k, v in parse_qsl(back.query) if k not in ("done", "n", "freed")]
+        query += [("done", "delete"), ("n", str(n)), ("freed", str(size))]
+        return RedirectResponse(f"{back.path}?{urlencode(query)}", status_code=303)
+
     # -- live updates: the Downloads page, the Catalogue's bottom line, the top bar's count --
     @app.get("/events")
     async def events(request: Request):
@@ -418,11 +523,11 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         finished). Ends after a while; the browser reconnects at once, which also checks the
         sign-in again."""
         async def stream():
-            seen, beat = (-1, -1, checker.version), time.monotonic()
+            seen, beat = (-1, -1, checker.version, verifier.version), time.monotonic()
             ends = time.monotonic() + app.state.live_seconds
             yield "retry: 3000\n\n"
             while True:
-                now = (downloads.version, activity.version, checker.version)
+                now = (downloads.version, activity.version, checker.version, verifier.version)
                 if now != seen:
                     ctx = downloadview.context(downloads, activity)
                     if now[0] != seen[0]:
@@ -434,6 +539,8 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
                         yield _sse("activity", {"html": templates.get_template("_activity.html").render(ctx)})
                     if now[2] != seen[2]:
                         yield _sse("catalogue", {})
+                    if now[3] != seen[3] or now[2] != seen[2]:
+                        yield _sse("files", {})
                     seen, beat = now, time.monotonic()
                 elif time.monotonic() - beat > 15:
                     yield ": still here\n\n"
@@ -451,7 +558,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         route.__name__ = f"page_{title.lower()}"
         app.get(path)(route)
 
-    for path, title, step in (("/files", "Files", 5), ("/settings", "Settings", 6)):
+    for path, title, step in (("/settings", "Settings", 6),):
         placeholder(path, title, step)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")

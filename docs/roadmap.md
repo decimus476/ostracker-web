@@ -141,8 +141,16 @@ identity provider. A light theme if someone asks for it.
         setup) and whether a line past its end of life keeps its last files (`keep_ended`),
         both set here under "For everything". The Catalogue's Keep column reads them through
         OS Tracker's `keep_count`.
-  - [ ] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,
-        `trim`, `delete`).
+  - [x] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,
+        `trim`, `delete`). Verify all runs in the background (its progress live, the last
+        result kept in `/config/web/verify.json`); Trim now and Delete ask first, and wait
+        while this server downloads (the collection lock is shared inside one program, so it
+        doesn't keep them apart). The Catalogue's Files opens the page for that system.
+        Found on the way: OS Tracker archives a release's checksum lists and signatures
+        beside its images without saying which files they are, and its `stored_files` lists
+        them as files of their own; the page knows them by name (`SHA256SUMS`, `.sig`...),
+        shows them with their version and deletes them with its last image. Worth a record in
+        OS Tracker some day.
   - [ ] **6. Settings:** schedule, disk space, signature checks, folders, GitHub token,
         appearance, account, about.
   - [ ] **7. Release:** README, compose.yaml, the Unraid template in `unraid-templates`, tried

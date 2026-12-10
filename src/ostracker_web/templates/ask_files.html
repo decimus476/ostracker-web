@@ -1,0 +1,48 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="narrow ask">
+  <h1>{{ title }}</h1>
+  {% if error %}
+  <div class="banner bad" role="alert">{{ error }}</div>
+  <div class="buttons"><a class="b" href="{{ back }}">Back to Files</a></div>
+  {% elif action == "trim" %}
+    {% if todo %}
+    <p>{{ todo|length }} old version{{ "" if todo|length == 1 else "s" }}, {{ human(size) or "0 B" }}, go: each release line keeps only as many old versions as its keep count says (set on the <a href="/follow">Follow</a> page).</p>
+    {% if going %}<div class="banner warn" role="status">Something is downloading. Trim waits until it has finished.</div>{% endif %}
+    <table class="t"><tbody>
+      {% for sname, line, version, n in todo %}
+      <tr><th scope="row">{{ sname }}</th><td class="m">{{ line }}</td><td class="m raw">{{ version }}</td><td class="m small">{{ human(n) }}</td></tr>
+      {% endfor %}
+    </tbody></table>
+    <div class="buttons">
+      <a class="b" href="{{ back }}">Not now</a>
+      <form method="post" action="/files/trim"><button class="b danger"{% if going %} disabled{% endif %}>Trim now</button></form>
+    </div>
+    {% else %}
+    <p>Every release line is within its keep count: nothing to remove.</p>
+    <div class="buttons"><a class="b" href="{{ back }}">Back</a></div>
+    {% endif %}
+  {% else %}
+  <p>{% if all %}All {{ picked|length }} file{{ "" if picked|length == 1 else "s" }} of {{ sysname }}, current and older, {{ human(size) or "0 B" }}.{% else %}{{ sysname }}: <span class="m raw">{{ picked[0].name }}</span>, {{ human(size) or "0 B" }}.{% endif %}
+    {% if all %}Checksum and signature files saved with them go too.{% else %}Its checksum and signature files go too once no other file needs them.{% endif %} Files OS Tracker didn't download stay.</p>
+  {% if all and followed %}<p class="muted">You still follow {{ sysname }}, so the next update downloads its current release again. Delete and unfollow to stop that.</p>
+  {% elif not all and not picked[0].archived and followed %}<p class="muted">It's a current file, so the next update downloads it again.</p>{% endif %}
+  {% if going %}<div class="banner warn" role="status">{{ sysname }} is downloading. Cancel it on the Downloads page first, or wait until it has finished.</div>{% endif %}
+  <div class="buttons">
+    <a class="b" href="{{ back }}">Keep {{ "them" if all else "it" }}</a>
+    <form method="post" action="/files/delete">
+      <input type="hidden" name="id" value="{{ eid }}"><input type="hidden" name="back" value="{{ back }}">
+      {% if all %}<input type="hidden" name="all" value="1">{% else %}<input type="hidden" name="path" value="{{ path }}">{% endif %}
+      <button class="b danger"{% if going %} disabled{% endif %}>Delete</button>
+    </form>
+    {% if all and followed %}
+    <form method="post" action="/files/delete">
+      <input type="hidden" name="id" value="{{ eid }}"><input type="hidden" name="back" value="{{ back }}">
+      <input type="hidden" name="all" value="1"><input type="hidden" name="unfollow" value="1">
+      <button class="b danger"{% if going %} disabled{% endif %}>Delete and unfollow</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</main>
+{% endblock %}

@@ -57,7 +57,7 @@
           {% for name, href, on in d.channels %}<a href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
         </nav>
         {% endif %}
-        <a class="b" href="/files">Files</a>
+        <a class="b" href="/files?id={{ d.eid|urlencode }}">Files</a>
         {% if d.notes_href %}<a class="b" href="{{ d.notes_href }}">Notes</a>{% endif %}
         <form method="post" action="/unfollow/{{ d.eid }}"><button class="b" title="Its files stay where they are">Unfollow</button></form>
         {% if d.job %}<a class="b primary" href="/downloads">{{ "Paused" if d.job.state == "paused" else "Updating…" }}</a>
