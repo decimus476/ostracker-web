@@ -1,0 +1,135 @@
+# OS Tracker web roadmap
+
+The plan agreed on December 10, 2026. Tick items off as they land, and keep this file up to date
+when a decision changes. Every session working on ostracker-web should read it (CLAUDE.md links
+here).
+
+## What it is
+
+OS Tracker in the browser, for a Docker / Podman container on a home server or NAS (Unraid
+first). It downloads operating system images from their official sources, checks their checksums
+and signatures, and keeps an archive of old versions, like OS Tracker's command line. It
+collects the files; it installs nothing.
+
+- **Its own project:** this repository, its own version numbers (from 0.1.0), issues and
+  releases. License GPL-3.0-or-later, like OS Tracker. It is OS Tracker's 0.3.0 milestone (OS
+  Tracker's roadmap: "Web app").
+- **Built on OS Tracker's image:** `FROM ghcr.io/decimus476/ostracker:<version>`, pinned. The
+  backend (the fetchers, `process.plan` / `run`, the checksum and signature checks, `verify`,
+  `trim`, `delete`, the list of systems) comes from that image and is used as it is. Dependabot
+  opens a pull request when a new OS Tracker image is released; CI tests it before it's merged.
+- **Image:** `ghcr.io/decimus476/ostracker-web`, x86-64 and ARM64. The command line stays inside
+  it (`docker exec ... python3 /app/ostracker.py ...`).
+- **Started from emutracker-web's frame** (sign-in, the checks every request passes, the
+  settings, the image, CI); its download queue and schedule are the models for steps 3 and 6.
+  Nothing is shared at run time: the copies are adapted here.
+- **Scope:** OS Tracker's: an archival tool only.
+
+## Who it's for
+
+One owner on their home network. Several browser tabs at once are fine; there are no separate
+accounts. Reaching it from outside the home is left to the owner's VPN or reverse proxy.
+
+## Decisions
+
+- **Server:** Python 3.12 (the image's), FastAPI + Uvicorn, Jinja2 templates, the same pinned
+  packages as emutracker-web.
+- **Page:** plain HTML and CSS with **htmx** (bundled in `static/js`, pinned; no CDN, no build
+  step, no Node). Live progress with Server-Sent Events. Nothing is loaded from other websites:
+  the fonts are served by the container (IBM Plex Sans and Mono, JetBrains Mono; OFL, Latin
+  letters, in `static/fonts`).
+- **Port:** 8356 by default (`OSTRACKER_WEB_PORT`). Plain HTTP inside the container; HTTPS
+  through a reverse proxy at its own address (a port or a subdomain). No sub-path for now.
+- **Sign-in:** as emutracker-web: user name and password from the container settings
+  (`OSTRACKER_WEB_USER`, default `admin`, and `OSTRACKER_WEB_PASSWORD`, required unless
+  `OSTRACKER_WEB_AUTH=off`). "Remember me" for 30 days; sessions kept on the server; cookies
+  HttpOnly, SameSite=Lax, Secure over HTTPS. After 5 wrong tries from one address it waits 1
+  minute, then 15. `OSTRACKER_WEB_TRUSTED_PROXIES` names a reverse proxy whose X-Forwarded-For is
+  believed. The password is changed in the container's settings (no page for it).
+- **Settings, shared with the command line:** what you follow (systems, channels, editions,
+  lines), CPU types, keep counts, folders and rolling-build frequency are OS Tracker's own
+  `settings.json` (`/config/ostracker/settings.json`), the file the command line in the same
+  container reads and writes (OS Tracker's settings module was written for this). The web UI's
+  own choices (theme, schedule) are in `/config/web/webui.json`, its sessions in
+  `/config/web/sessions.json`.
+- **The collection:** `/data` (`linux/`, `bsd/`...), `/config` for settings, the GitHub token
+  file and the cache. Files are written as `PUID` / `PGID`. Work that changes the collection
+  runs inside OS Tracker's `COLLECTION_LOCK`, so the web UI, a scheduled command-line container
+  and `docker exec` never work on it at once.
+- **Schedule:** built in (no cron). Daily at a set time in the container's `TZ`; a run does
+  what Update all does. Trim after each run: a setting.
+- **Tests:** standard `unittest` with FastAPI's test client, offline, a few seconds. Downloads
+  are faked (a local web server, as OS Tracker's own tests do).
+
+## Design
+
+Approved on December 10, 2026: the design canvas https://claude.ai/artifact/K48h1bFrwkbfLVRiyMYSnU
+(Catalogue, Follow, Files, Downloads, Settings, Sign in, and three phone screens), built on OS
+Tracker's chosen "Catalogue" design (its roadmap: "App design").
+
+- **Two themes**, switched in the top bar on every page and in Settings > Appearance, saved for
+  every browser:
+  - **Catalogue dark** (the default): dark gray, IBM Plex Sans with IBM Plex Mono for versions,
+    file names and checksums, a soft blue accent, thin ruled tables, small outlined status tags.
+  - **Terminal:** JetBrains Mono throughout, green accent, all text lowercase except file
+    names, checksum file names, key fingerprints and setting names, which keep their real case.
+  - No light theme, no "match my device" (decided when approving the mock-ups).
+- **Top bar:** OS Tracker, the pages Catalogue / Follow / Files / Downloads (with how many are
+  going) / Settings, the theme switch, "Signed in as" and Sign out. On phones the pages move to
+  a tab bar at the bottom.
+- **Catalogue:** kind tabs (Linux, BSD, Windows, macOS, Mobile, with counts), "Checked ... /
+  next run ...", **Check all**, **Update all (n)**; a "New since your last visit" strip (new
+  releases, lines that reached their end of life; **Mark as seen**). The followed systems on
+  the left, in sections (Distributions / Tools / Appliances), with a filter and each system's
+  version or NEW; the chosen system on the right: its source and signing key, a Stable / Rolling
+  switch, **Files**, **Notes**, **Unfollow**, **Update**; its release lines (line, latest,
+  released, on disk, archive, keep, status) and the latest files with their checks. The current
+  download along the bottom. On phones the list and the system are separate screens, and tables
+  become stacked rows.
+- **Follow:** "for everything" settings (CPU types, old versions to keep, keep lines past their
+  end of life), then a table per kind: follow tick, **channels as tick boxes** (a system with
+  one channel says so), editions, lines, size each run, and a **Status** column for the tags
+  (NEW, QUIET, Up to date, Not followed). A save bar (Undo / Save) at the bottom.
+- **Files** is **a page of its own** (decided when approving the mock-ups): every file in the
+  collection in one list, grouped by system (folder, count, size, **Delete all**), each file
+  with version, size, date downloaded, check and **Delete**; tags for older versions, rolling
+  builds and what the next trim removes; systems no longer followed stay, marked so. **Verify
+  all**, **Trim now** (with what it frees), the last verify's result; filter, All / Current /
+  Older / Not followed, sort by system, size or age. Long groups fold behind "Show N more".
+- **Downloads:** the queue with progress, Pause / Resume / Cancel per file and for all, and the
+  activity log (also kept in `ostracker.log` in the collection).
+- **Settings:** cards of equal height in each row: Schedule (time, trim after each run, Run
+  now), Disk space (current / older / free, default keep count, Trim now), Signature checks
+  (which checkers the image has), Folders (each kind's folder), GitHub token, Appearance,
+  Account (who is signed in; the password is the container's), About (versions, release notes).
+- **Sign in:** a small card: user name, password, Remember me; a line saying where the user
+  name and password are set. No theme switch there (it would let anyone change a setting).
+- Not wanted: Emu Tracker's look; glassy, gradient-heavy interfaces; logos.
+
+## Later (not in 0.1.0)
+
+Notifications (Apprise / ntfy), a base-path setting, more than one user, sign-in through an
+identity provider. A light theme if someone asks for it.
+
+## Work, in order
+
+- [ ] **0.1.0**, in steps on `main`, each tested and committed on its own.
+  - [x] **1. Skeleton:** FastAPI app, sign-in (sessions, remember me, lock-out, origin check,
+        trusted proxies), the top bar with the two themes and the phone tab bar, the bundled
+        fonts, Dockerfile on `ostracker:0.2.0`, entrypoint (PUID / PGID, password required),
+        CI (tests, then the image built and smoke-tested; `:dev` from every push to main),
+        Dependabot.
+  - [ ] **2. Catalogue (read-only):** the list of systems and what you follow (from
+        `settings.json`), release checks in the background, what's on disk, the release lines,
+        the files and their checks, Notes, New since your last visit. Update buttons grayed
+        out until step 3.
+  - [ ] **3. Downloads:** the queue (OS Tracker's `process.run` in the collection lock), live
+        progress, pause / resume / cancel, Update / Update all (asks first), the activity log.
+  - [ ] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
+        `settings.json`.
+  - [ ] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,
+        `trim`, `delete`).
+  - [ ] **6. Settings:** schedule, disk space, signature checks, folders, GitHub token,
+        appearance, account, about.
+  - [ ] **7. Release:** README, compose.yaml, the Unraid template in `unraid-templates`, tried
+        on the maintainer's server; version 0.1.0.

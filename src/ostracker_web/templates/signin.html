@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="signin">
+  <form method="post" action="/signin" class="signin-card">
+    <div>
+      <h1>OS Tracker</h1>
+      <p class="muted">Sign in to manage this collection.</p>
+    </div>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <label>User name
+      <input type="text" name="username" autocomplete="username" value="{{ username }}" required autofocus>
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <label class="check"><input type="checkbox" name="remember"> Remember me for 30 days</label>
+    <button class="b primary wide">Sign in</button>
+    <p class="small muted">The user name and password are the container's <span class="m raw">OSTRACKER_WEB_USER</span>
+      and <span class="m raw">OSTRACKER_WEB_PASSWORD</span> settings. After 5 wrong tries this address waits a minute.</p>
+  </form>
+</main>
+<p class="foot m">ostracker-web {{ version }}</p>
+{% endblock %}

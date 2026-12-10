@@ -1,0 +1,20 @@
+# OS Tracker web with Docker Compose (or podman-compose). Edit the paths, the password and the
+# IDs, then:  docker compose up -d   and open http://<server>:8356
+services:
+  ostracker-web:
+    image: ghcr.io/decimus476/ostracker-web:latest
+    container_name: ostracker-web
+    ports:
+      - "8356:8356"
+    volumes:
+      - /path/to/your/collection:/data       # linux/, bsd/... are kept here
+      - ./config:/config                     # settings, the GitHub token and the cache
+    environment:
+      OSTRACKER_WEB_PASSWORD: "choose-a-password"     # required
+      # OSTRACKER_WEB_USER: "admin"
+      # OSTRACKER_GITHUB_TOKEN: "github_pat_..."       # optional: only two systems come from GitHub
+      # OSTRACKER_WEB_TRUSTED_PROXIES: "172.18.0.0/16"  # only behind a reverse proxy (README)
+      PUID: "1000"                     # your user and group (id -u / id -g)
+      PGID: "1000"
+      TZ: "Europe/London"              # for the daily schedule
+    restart: unless-stopped

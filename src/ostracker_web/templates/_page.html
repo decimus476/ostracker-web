@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# Every signed-in page: the top bar, the page, and on phones the tab bar at the bottom. #}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/">OS Tracker</a>
+  <nav class="pages" aria-label="Pages">
+    {% for href, name in pages %}
+    <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+  <div class="grow"></div>
+  {% include "_themes.html" %}
+  {% if auth %}
+  <span class="who">Signed in as <span class="raw">{{ user }}</span></span>
+  <form method="post" action="/signout"><button class="b small">Sign out</button></form>
+  {% endif %}
+</header>
+<div class="page">
+{% block page %}{% endblock %}
+</div>
+<nav class="tabbar" aria-label="Pages">
+  {% for href, name in pages %}
+  <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}
