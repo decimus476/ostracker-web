@@ -12,7 +12,7 @@ and signatures, and keeps an archive of old versions, like OS Tracker's command 
 collects the files; it installs nothing.
 
 - **Its own project:** this repository, its own version numbers (from 0.1.0), issues and
-  releases. License GPL-3.0-or-later, like OS Tracker. It is OS Tracker's 0.3.0 milestone (OS
+  releases. License GPL-3.0-or-later, like OS Tracker. It is OS Tracker's 0.4.0 milestone (OS
   Tracker's roadmap: "Web app").
 - **Built on OS Tracker's image:** `FROM ghcr.io/decimus476/ostracker:<version>`, pinned. The
   backend (the fetchers, `process.plan` / `run`, the checksum and signature checks, `verify`,
