@@ -28,8 +28,11 @@ run time.
 | `src/ostracker_web/releases.py` | `Checker`: release checks (OS Tracker's `plan()`) in the background, a few at a time, kept in `/config/web/releases.json`; older than 6 hours = checked again. |
 | `src/ostracker_web/catalogue.py` | The Catalogue page worked out as plain data (rows, release lines, files, tags, New since your last visit); the templates only show it. |
 | `src/ostracker_web/notes.py` | Release notes as safe HTML (copied from emutracker-web). |
+| `src/ostracker_web/jobs.py` | `Downloads`: the download queue. A job = one system's `plan()` + `run()` (OS Tracker's, as `ostracker update <id>`); pause / cancel / remove work through the progress object `run()` reports to. Started from emutracker-web's jobs.py. |
+| `src/ostracker_web/downloadview.py` | The Downloads page and the Catalogue's bottom line as plain data (rows, progress text, the count). |
+| `src/ostracker_web/activity.py` | The activity log (in memory; the web UI's own lines also go to `ostracker.log`) and `Tee` (OS Tracker's printed lines into it). From emutracker-web. |
 | `src/ostracker_web/templates/` | Jinja templates: `base.html`, `_page.html` (top bar, phone tab bar), `_themes.html`, one per page. |
-| `src/ostracker_web/static/` | `css/app.css` (both themes as CSS variables), `js/htmx.min.js` (pinned), `fonts/` (IBM Plex, JetBrains Mono; OFL). |
+| `src/ostracker_web/static/` | `css/app.css` (both themes as CSS variables), `js/app.js` (live updates from `/events`; no inline scripts or styles: the Content-Security-Policy forbids them, so progress bars are `<progress>`), `js/htmx.min.js` (pinned), `fonts/` (IBM Plex, JetBrains Mono; OFL). |
 | `docker/` | `Dockerfile` (`FROM ghcr.io/decimus476/ostracker:<version>`), `entrypoint.sh` (PUID / PGID), `compose.yaml`. |
 | `tests/` | `_env.py` (imported first by every test: paths, throwaway folders), one file per area. |
 | `flake.nix` | `nix develop`: a shell for running it and the tests from source (NixOS). |

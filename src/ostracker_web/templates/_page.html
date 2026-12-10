@@ -5,7 +5,7 @@
   <a class="brand" href="/">OS Tracker</a>
   <nav class="pages" aria-label="Pages">
     {% for href, name in pages %}
-    <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}</a>
+    <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}{% if href == "/downloads" %} <span class="m accent count" data-jobs-count>{{ jobs_count or "" }}</span>{% endif %}</a>
     {% endfor %}
   </nav>
   <div class="grow"></div>
@@ -20,7 +20,7 @@
 </div>
 <nav class="tabbar" aria-label="Pages">
   {% for href, name in pages %}
-  <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}</a>
+  <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}{% if href == "/downloads" %} <span class="m accent count" data-jobs-count>{{ jobs_count or "" }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 {% endblock %}

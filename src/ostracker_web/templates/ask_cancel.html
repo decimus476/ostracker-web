@@ -1,0 +1,17 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="narrow ask">
+  <h1>{{ title }}</h1>
+  <p>{% if got %}The {{ human(got) }} downloaded so far will be deleted.{% else %}Nothing has been downloaded yet{% if all %} for them{% endif %}.{% endif %} Pause keeps a partial download, so it can carry on later.</p>
+  <div class="buttons">
+    <a class="b" href="{{ back }}">Keep {% if all %}them{% else %}it{% endif %}</a>
+    {% if all %}
+    <form method="post" action="/jobs/pause-all"><button class="b">Pause instead</button></form>
+    <form method="post" action="/jobs/cancel-all"><input type="hidden" name="back" value="{{ back }}"><button class="b danger">Cancel every download</button></form>
+    {% else %}
+    {% if job.state != "paused" %}<form method="post" action="/jobs/{{ job.id }}/pause"><button class="b">Pause instead</button></form>{% endif %}
+    <form method="post" action="/jobs/{{ job.id }}/cancel"><input type="hidden" name="back" value="{{ back }}"><button class="b danger">Cancel download</button></form>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

@@ -125,8 +125,14 @@ identity provider. A light theme if someone asks for it.
         out until step 3. Found on the way: OS Tracker's sources give no release notes and,
         except Arch, no release dates, so the Released column and the Notes button appear only
         when there's something to show; a "Supported to" column shows the end-of-life dates.
-  - [ ] **3. Downloads:** the queue (OS Tracker's `process.run` in the collection lock), live
+  - [x] **3. Downloads:** the queue (OS Tracker's `process.run` in the collection lock), live
         progress, pause / resume / cancel, Update / Update all (asks first), the activity log.
+        A job updates one system as `ostracker update <id>` does (two at once, one per
+        system); a queued file can be removed; Cancel asks first. The Catalogue's command-line
+        hint names the server's user (`docker exec -u PUID:PGID`), so settings.json stays
+        the server's. Noticed: when a download stops (pause, cancel, failure), OS Tracker's
+        `run()` still saves that release's checksum files beside the old images (its command
+        line does the same); worth a look in OS Tracker.
   - [ ] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
         `settings.json`.
   - [ ] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,

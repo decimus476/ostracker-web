@@ -9,8 +9,9 @@
 <title>{% if title %}{{ title }} · {% endif %}OS Tracker</title>
 <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
 <script src="/static/js/htmx.min.js" defer></script>
+<script src="/static/js/app.js" defer></script>
 </head>
-<body>
+<body{% if user %} data-live{% endif %}>
 {% block body %}{% endblock %}
 </body>
 </html>

@@ -15,6 +15,8 @@ from urllib.parse import urlencode, urlsplit
 
 from ostracker import tracker as T
 
+from .jobs import check_label
+
 CHANNEL_NAMES = {"stable": "Stable", "testing": "Testing", "rolling": "Rolling"}
 CPU_NAMES = {"x86-64": "x86-64", "arm64": "ARM64", "riscv64": "RISC-V", "other": "other"}
 
@@ -122,6 +124,11 @@ class Detail:
     show_end: bool = False
     channel: str = ""
     line: str = ""
+    job: object = None             # its download job while one is queued, running, waiting or paused
+
+
+FILE_STATES = {"queued": "Queued", "downloading": "Downloading {pct}%", "verifying": "Checking…",
+               "paused": "Paused at {pct}%", "removed": "Left out of this update"}
 
 
 def _link(**q) -> str:
@@ -135,7 +142,23 @@ def _newest(result) -> str:
 
 
 def _has_new(result) -> bool:
-    return any(f["need"] for l in (result or {}).get("summary", {}).get("lines", []) for f in l["files"])
+    """Something for Update to do: a file to download, or a line to retire (end of life)."""
+    s = (result or {}).get("summary", {})
+    return any(f["need"] for l in s.get("lines", []) for f in l["files"]) or bool(s.get("ended"))
+
+
+def to_update(backend, checker):
+    """What Update all would do: [(id, name, [(version, file name, size)], known)] for the
+    followed systems with something new, and those not checked yet (known=False)."""
+    out = []
+    for eid, follow in sorted(backend.followed().items(), key=lambda x: backend.entries[x[0]]["name"].lower()):
+        r = checker.result(eid, follow)
+        if r is not None and not _has_new(r):
+            continue
+        files = [(l["version"], f["name"], f["size"]) for l in (r or {}).get("summary", {}).get("lines", [])
+                 for f in l["files"] if f["need"]]
+        out.append((eid, backend.entries[eid]["name"], files, r is not None))
+    return out
 
 
 def whats_new(backend, checker, prefs, followed):
@@ -173,7 +196,7 @@ def mark_seen(backend, checker, prefs):
     prefs.save(seen={**(prefs.seen() or {}), **now})
 
 
-def context(backend, checker, prefs, kind="", eid="", channel="", line="", clock=time.time) -> dict:
+def context(backend, checker, prefs, downloads, kind="", eid="", channel="", line="", clock=time.time) -> dict:
     settings = backend.os_settings()
     followed = backend.followed(settings)
     entries = backend.entries
@@ -211,13 +234,13 @@ def context(backend, checker, prefs, kind="", eid="", channel="", line="", clock
     items, _ = whats_new(backend, checker, prefs, followed)
     checked = [r["checked"] for e in followed if (r := checker.result(e, followed[e]))]
     return dict(kind=kind, tabs=tabs, sections=sections, followed=bool(followed),
-                detail=detail(backend, checker, settings, eid, channel, line, clock) if eid else None,
+                detail=detail(backend, checker, settings, eid, channel, line, clock, downloads) if eid else None,
                 news=items, checked=when(min(checked), clock) if checked else "",
                 checking=checker.busy(), collection_missing=backend.collection_missing(),
                 updates=sum(_has_new(checker.result(e, followed[e])) for e in followed))
 
 
-def detail(backend, checker, settings, eid, channel="", line="", clock=time.time) -> Detail:
+def detail(backend, checker, settings, eid, channel="", line="", clock=time.time, downloads=None) -> Detail:
     entry = backend.entries[eid]
     follow = settings["follow"][eid]
     result = checker.result(eid, follow)
@@ -229,6 +252,8 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
     followed_channels = [c for c in T.CHANNELS if c in (follow.get("channels") or [T.first_channel(entry)])]
     channel = channel if channel in followed_channels else followed_channels[0]
     d.channel = channel
+    d.job = downloads.active_for(eid) if downloads else None
+    going = {f.name: f for f in d.job.files.values()} if d.job else {}
     if len(followed_channels) > 1:
         d.channels = [(CHANNEL_NAMES[c], _link(id=eid, channel=c), c == channel) for c in followed_channels]
     d.errors = [msg if ch == "all" else f"{CHANNEL_NAMES.get(ch, ch)}: {msg}"
@@ -287,16 +312,14 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
         for f in l["files"]:
             rec = (dl.files if dl else {}).get(f"{line}/{f['name']}")
             row = FileRow(f["name"], eds.get(f["edition"], f["edition"]), human(f["size"]), "", title=f["check"])
-            if f["need"] or rec is None:
+            g = going.get(f["name"])
+            if g is not None and g.state in FILE_STATES:
+                row.check, row.tone = FILE_STATES[g.state].format(pct=g.percent), "accent"
+            elif f["need"] or rec is None:
                 row.check, row.tone = "Not downloaded yet", "accent"
             else:
-                sig = rec.get("signature") or ""
-                if sig == "ok":
-                    row.check, row.tone = "SHA256 OK · SIG OK", "ok"
-                elif sig.startswith(T.NOT_CHECKED):
-                    row.check, row.tone, row.title = "SHA256 OK · SIG NOT CHECKED", "warn", sig
-                else:
-                    row.check, row.tone = "SHA256 OK", "ok"
+                row.check, row.tone, why = check_label(rec.get("signature"))
+                row.title = why or row.title
             d.files.append(row)
     elif dl and dl.files:
         d.files_title = f"{dl.version} files (on disk)"

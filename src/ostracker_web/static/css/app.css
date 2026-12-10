@@ -34,6 +34,7 @@ a { color: var(--accent); }
 button, input, select, textarea { font: inherit; text-transform: inherit; color: inherit; }
 h1 { margin: 0; font-size: 28px; font-weight: 600; }
 h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: var(--cap); color: var(--muted); }
+[hidden] { display: none !important; }
 .raw { text-transform: none; }           /* file names, fingerprints, setting names: as they are */
 .m { font-family: var(--mono); }
 .muted { color: var(--muted); }
@@ -74,8 +75,9 @@ label.check { flex-direction: row; align-items: center; gap: 8px; }
 .themes button { border: 0; padding: 6px 10px; min-height: 32px; background: transparent; color: var(--muted); cursor: pointer; }
 .themes button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
 .page { flex-grow: 1; display: flex; flex-direction: column; }
-main.narrow { width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 32px; display: flex;
+main.narrow, main.wide { width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 32px; display: flex;
   flex-direction: column; gap: 20px; }
+main.narrow.ask { max-width: 760px; }
 main.narrow > p { margin: 0; }
 
 /* the phone's tab bar: only on narrow screens, where the top bar's page links go */
@@ -87,7 +89,7 @@ main.narrow > p { margin: 0; }
   h1 { font-size: 24px; }
   .tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: sticky; bottom: 0;
     border-top: 1px solid var(--strong); background: var(--bg); font-size: 11px; }
-  .tabbar a { display: flex; align-items: center; justify-content: center; min-height: 52px; color: var(--fg);
+  .tabbar a { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 52px; color: var(--fg);
     text-decoration: none; }
   .tabbar a[aria-current] { background: var(--sel); font-weight: 600; }
 }
@@ -107,6 +109,17 @@ main.signin { flex-grow: 1; display: flex; align-items: center; justify-content:
   border: 1px solid currentColor; border-radius: 3px; font-size: 13px; }
 .catalogue > .banner { margin: 12px 24px 0; }
 form.inline { display: inline; }
+.sr { position: absolute; left: -9999px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.pagehead .title { display: flex; flex-direction: column; gap: 4px; }
+.pages .count, .tabbar .count { font-size: 12px; font-weight: 400; }
+progress { appearance: none; display: block; width: 100%; height: 4px; border: 0; background: var(--line); color: var(--accent); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+progress.muted::-webkit-progress-value { background: var(--muted); }
+progress.muted::-moz-progress-bar { background: var(--muted); }
 .linkish { border: 0; padding: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .scroll { overflow-x: auto; }
 .t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
@@ -122,6 +135,24 @@ section { display: flex; flex-direction: column; gap: 8px; }
 .sechead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
 pre { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 3px; background: var(--side);
   overflow-x: auto; font-size: 13px; }
+
+/* -- Downloads -- */
+.downloads section { display: flex; flex-direction: column; gap: 8px; }
+.jobs .progress { display: flex; flex-direction: column; gap: 5px; min-width: 180px; }
+.jobs th[scope=row] { width: 14%; }
+.jobs td.name { width: 34%; word-break: break-all; }
+.jobs .actions { text-align: right; white-space: nowrap; }
+.jobs .actions form { display: inline; }
+.log { list-style: none; margin: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
+  font-size: 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--side);
+  max-height: 420px; overflow-y: auto; text-transform: none; }
+.ask p { margin: 0; max-width: 70ch; }
+footer.current { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 24px;
+  border-top: 1px solid var(--strong); font-size: 13px; }
+footer.current:empty, footer.current:not(:has(*)) { display: none; }
+footer.current a { color: var(--fg); text-decoration: none; }
+footer.current progress { flex: 1 1 200px; width: auto; }
+footer.current form { display: inline; }
 
 /* -- the Catalogue -- */
 .catalogue { flex-grow: 1; display: flex; flex-direction: column; }
@@ -170,4 +201,12 @@ pre { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radiu
   .t th, .t td { border: 0; padding: 2px 4px; }
   .lines td[data-label]:not(:empty)::before { content: attr(data-label) ": "; color: var(--muted); font-family: var(--sans); }
   .files td.name { word-break: break-all; }
+  main.wide { padding: 14px 16px 16px; }
+  .jobs th[scope=row], .jobs td.name { width: auto; }
+  .jobs .actions { text-align: left; padding-top: 6px; }
+  .jobs .actions .b { min-height: 40px; }
+  footer.current { padding: 8px 16px; }
+  footer.current .name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  footer.current progress { flex: 0 0 72px; }
+  footer.current form, footer.current > .muted { display: none; }
 }

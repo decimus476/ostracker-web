@@ -8,19 +8,26 @@ Every request passes three checks, in this order:
   3. every answer gets the security headers (a strict Content-Security-Policy and friends).
 """
 
+import asyncio
+import json
 import logging
+import os
+import sys
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import (JSONResponse, PlainTextResponse, RedirectResponse, Response,
+                               StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from . import __version__, catalogue, notes
+from . import __version__, catalogue, downloadview, notes
+from .activity import ActivityLog, Tee
 from .backend import Backend
+from .jobs import Downloads
 from .releases import Checker
 from .auth import REMEMBER_SECONDS, TRIES, LockOut, SessionStore, password_ok
 from .prefs import THEMES, WebPrefs
@@ -47,6 +54,7 @@ PAGES = [("/", "Catalogue"), ("/follow", "Follow"), ("/files", "Files"),
          ("/downloads", "Downloads"), ("/settings", "Settings")]
 
 log = logging.getLogger("ostracker_web")
+LIVE_SECONDS = 600          # an /events connection lasts this long, then the browser reconnects
 
 
 def is_https(request: Request) -> bool:
@@ -95,10 +103,18 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     backend = Backend(settings, entries)
     checker = Checker(backend, settings.web_dir / "releases.json", clock)
+    activity = ActivityLog(clock)
+    downloads = Downloads(backend, checker, activity, clock)
     app.state.settings, app.state.sessions, app.state.lockout, app.state.prefs = \
         settings, sessions, lockout, prefs
     app.state.backend, app.state.checker = backend, checker
+    app.state.activity, app.state.downloads = activity, downloads
+    app.state.live_seconds = LIVE_SECONDS
+    templates.env.globals["human"] = catalogue.human
     if background:
+        # what OS Tracker prints (a source's error and the retry...) also goes to the activity log
+        sys.stdout = Tee(activity, sys.__stdout__)
+        activity.add(f"ostracker-web {__version__} started", log=False)
         checker.check_stale()
 
     def current_user(request: Request) -> str | None:
@@ -110,7 +126,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         context.setdefault("user", current_user(request))
         context.setdefault("active", "")
         context.update(theme=prefs.theme(), themes=THEMES, version=__version__,
-                       auth=settings.auth, pages=PAGES)
+                       auth=settings.auth, pages=PAGES, jobs_count=downloadview.count(downloads))
         return templates.TemplateResponse(request, name, context, status_code=status)
 
     @app.middleware("http")
@@ -190,21 +206,30 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
             return PlainTextResponse("No such theme.", status_code=400)
         prefs.save(theme=theme)
         # only back to a page of this site
-        back = back if back.startswith("/") and not back.startswith(("//", "/\\")) else "/"
-        return RedirectResponse(back, status_code=303)
+        return RedirectResponse(_local(back, "/"), status_code=303)
 
     # -- the Catalogue --
     @app.get("/")
     def show_catalogue(request: Request, kind: str = "", id: str = "", channel: str = "", line: str = ""):
         checker.check_stale()                 # old or missing results: checked in the background
-        ctx = catalogue.context(backend, checker, prefs, kind[:20], id[:60], channel[:20], line[:40], clock)
-        if request.headers.get("hx-request"):     # the page refreshing itself while checks run
-            return templates.TemplateResponse(request, "_catalogue.html", dict(ctx, picked=bool(id)))
-        return page(request, "catalogue.html", title="Catalogue", active="/", picked=bool(id), **ctx)
+        ctx = catalogue.context(backend, checker, prefs, downloads, kind[:20], id[:60], channel[:20],
+                                line[:40], clock)
+        ctx.update(picked=bool(id), footer=downloadview.footer(downloads), exec_hint=exec_hint())
+        if request.headers.get("hx-request"):     # the page refreshing itself (checks, downloads)
+            return templates.TemplateResponse(request, "_catalogue.html", ctx)
+        return page(request, "catalogue.html", title="Catalogue", active="/", **ctx)
+
+    def exec_hint():
+        """How to run OS Tracker's command line in here as the user the server runs as (so the
+        settings file stays this server's)."""
+        user = f"-u {os.getuid()}:{os.getgid()} " if hasattr(os, "getuid") and os.getuid() else ""
+        return f"docker exec {user}ostracker-web python3 /app/ostracker.py"
 
     def back_to(request: Request, fallback="/"):
         """The page a button was pressed on (its address in Referer), else `fallback`."""
         ref = urlsplit(request.headers.get("referer", ""))
+        if ref.path.startswith(("/jobs/", "/update-all")):      # a question: not back to it
+            return fallback
         if ref.path.startswith("/") and not ref.path.startswith(("//", "/\\")):
             return ref.path + (f"?{ref.query}" if ref.query else "")
         return fallback
@@ -241,6 +266,153 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
                     entry=entry, eid=eid, release=l, notes=notes.render(l["notes"]) if l["notes"] else "",
                     back=catalogue._link(id=eid, channel=l["channel"], line=l["line"]))
 
+    # -- downloads --
+    def followed_or_404(eid):
+        return None if eid in backend.followed() else PlainTextResponse(
+            "You don't follow that system.", status_code=404)
+
+    @app.post("/update/{eid}")
+    def update_one(request: Request, eid: str):
+        if (refused := followed_or_404(eid)) is not None:
+            return refused
+        downloads.enqueue(eid, "Update")
+        return RedirectResponse(back_to(request), status_code=303)
+
+    @app.get("/update-all")
+    def ask_update_all(request: Request):
+        """Update all asks first: what it downloads, from which systems, how much."""
+        todo = catalogue.to_update(backend, checker)
+        files = sum(len(f) for _, _, f, _ in todo)
+        size = sum(n for _, _, f, _ in todo for _, _, n in f)
+        return page(request, "ask_update.html", title="Update all", active="/", todo=todo,
+                    files=files, size=size, back=back_to(request))
+
+    @app.post("/update-all")
+    def update_all(request: Request):
+        todo = catalogue.to_update(backend, checker)
+        for eid, *_ in todo:
+            downloads.enqueue(eid, "Update all")
+        if todo:
+            activity.add(f"Update all: {len(todo)} system{'' if len(todo) == 1 else 's'}", log=False)
+        return RedirectResponse("/downloads", status_code=303)
+
+    @app.get("/downloads")
+    def show_downloads(request: Request):
+        return page(request, "downloads.html", title="Downloads", active="/downloads",
+                    **downloadview.context(downloads, activity))
+
+    def job_or_404(job_id):
+        job = downloads.get(job_id)
+        return (job, None) if job else (None, PlainTextResponse("No such download.", status_code=404))
+
+    @app.post("/jobs/{job_id}/pause")
+    def pause_job(request: Request, job_id: int):
+        _, refused = job_or_404(job_id)
+        if refused:
+            return refused
+        downloads.stop(job_id, "pause")
+        return RedirectResponse(back_to(request, "/downloads"), status_code=303)
+
+    @app.post("/jobs/{job_id}/resume")
+    def resume_job(request: Request, job_id: int):
+        _, refused = job_or_404(job_id)
+        if refused:
+            return refused
+        downloads.resume(job_id)
+        return RedirectResponse(back_to(request, "/downloads"), status_code=303)
+
+    @app.get("/jobs/{job_id}/cancel")
+    def ask_cancel(request: Request, job_id: int):
+        job, refused = job_or_404(job_id)
+        if refused:
+            return refused
+        if not job.active:
+            return RedirectResponse("/downloads", status_code=303)
+        got = sum(f.done for f in job.files.values() if f.state != "done")
+        return page(request, "ask_cancel.html", title=f"Cancel {job.name}?", active="/downloads",
+                    job=job, got=got, back=back_to(request, "/downloads"), all=False)
+
+    @app.post("/jobs/{job_id}/cancel")
+    def cancel_job(request: Request, job_id: int, back: str = Form("/downloads")):
+        _, refused = job_or_404(job_id)
+        if refused:
+            return refused
+        downloads.stop(job_id, "cancel")
+        return RedirectResponse(_local(back, "/downloads"), status_code=303)
+
+    @app.post("/jobs/{job_id}/remove")
+    def remove_file(request: Request, job_id: int, name: str = Form("")):
+        _, refused = job_or_404(job_id)
+        if refused:
+            return refused
+        downloads.remove_file(job_id, name)
+        return RedirectResponse(back_to(request, "/downloads"), status_code=303)
+
+    @app.post("/jobs/pause-all")
+    def pause_all(request: Request):
+        downloads.stop_all("pause")
+        return RedirectResponse(back_to(request, "/downloads"), status_code=303)
+
+    @app.post("/jobs/resume-all")
+    def resume_all(request: Request):
+        for job in downloads.active():
+            if job.state == "paused":
+                downloads.resume(job.id)
+        return RedirectResponse(back_to(request, "/downloads"), status_code=303)
+
+    @app.get("/jobs/cancel-all")
+    def ask_cancel_all(request: Request):
+        jobs = downloads.active()
+        if not jobs:
+            return RedirectResponse("/downloads", status_code=303)
+        got = sum(f.done for j in jobs for f in j.files.values() if f.state != "done")
+        return page(request, "ask_cancel.html", title="Cancel every download?", active="/downloads",
+                    job=None, jobs=jobs, got=got, back=back_to(request, "/downloads"), all=True)
+
+    @app.post("/jobs/cancel-all")
+    def cancel_all(request: Request, back: str = Form("/downloads")):
+        downloads.stop_all("cancel")
+        return RedirectResponse(_local(back, "/downloads"), status_code=303)
+
+    @app.post("/jobs/clear")
+    def clear_finished(request: Request):
+        downloads.clear_finished()
+        return RedirectResponse(back_to(request, "/downloads"), status_code=303)
+
+    # -- live updates: the Downloads page, the Catalogue's bottom line, the top bar's count --
+    @app.get("/events")
+    async def events(request: Request):
+        """Server-Sent Events: the queue and the activity log, sent again when they change (at
+        most twice a second), and "catalogue" when release results change (a download
+        finished). Ends after a while; the browser reconnects at once, which also checks the
+        sign-in again."""
+        async def stream():
+            seen, beat = (-1, -1, checker.version), time.monotonic()
+            ends = time.monotonic() + app.state.live_seconds
+            yield "retry: 3000\n\n"
+            while True:
+                now = (downloads.version, activity.version, checker.version)
+                if now != seen:
+                    ctx = downloadview.context(downloads, activity)
+                    if now[0] != seen[0]:
+                        yield _sse("jobs", {
+                            "html": templates.get_template("_jobs.html").render(ctx),
+                            "footer": templates.get_template("_footer.html").render(ctx),
+                            "summary": ctx["summary"], "count": ctx["count"], "going": ctx["going"]})
+                    if now[1] != seen[1]:
+                        yield _sse("activity", {"html": templates.get_template("_activity.html").render(ctx)})
+                    if now[2] != seen[2]:
+                        yield _sse("catalogue", {})
+                    seen, beat = now, time.monotonic()
+                elif time.monotonic() - beat > 15:
+                    yield ": still here\n\n"
+                    beat = time.monotonic()
+                if time.monotonic() >= ends or await request.is_disconnected():
+                    return
+                await asyncio.sleep(0.5)
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
     # -- the other pages (filled in by the later build steps) --
     def placeholder(path, title, step):
         def route(request: Request):
@@ -249,7 +421,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         app.get(path)(route)
 
     for path, title, step in (("/follow", "Follow", 4), ("/files", "Files", 5),
-                              ("/downloads", "Downloads", 3), ("/settings", "Settings", 6)):
+                              ("/settings", "Settings", 6)):
         placeholder(path, title, step)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -257,3 +429,12 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     # and the scheme (X-Forwarded-Proto) count, so the lock-out counts each visitor on their own
     app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxies)
     return app
+
+
+def _local(path: str, fallback: str) -> str:
+    """Only a page of this site (a form's "back" field)."""
+    return path if path.startswith("/") and not path.startswith(("//", "/\\")) else fallback
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"

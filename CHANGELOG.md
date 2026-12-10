@@ -10,3 +10,7 @@ What's new in each version of ostracker-web (OS Tracker in the browser).
   6 hours, or with Check all), each release line with what's on disk, its archive and how long
   it's supported, the files with their checksum and signature checks, and New since your last
   visit.
+- Downloads: Update on a system, or Update all (which says what it will download first). The
+  Downloads page shows each file's progress, speed and time left, with Pause, Resume, Cancel
+  and Remove, and an activity log (also kept in ostracker.log in the collection). The current
+  download shows along the bottom of the Catalogue, and the top bar counts what's left.

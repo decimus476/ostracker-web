@@ -1,0 +1,22 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="wide downloads">
+  <div class="pagehead">
+    <div class="title">
+      <h1>Downloads</h1>
+      <div class="small muted" id="jobs-summary">{{ summary or "Nothing is downloading." }}</div>
+    </div>
+    <div class="grow"></div>
+    <div class="buttons" id="jobs-buttons"{% if not going %} hidden{% endif %}>
+      <form method="post" action="/jobs/pause-all"><button class="b">Pause all</button></form>
+      <form method="post" action="/jobs/resume-all"><button class="b">Resume all</button></form>
+      <a class="b danger" href="/jobs/cancel-all">Cancel all</a>
+    </div>
+  </div>
+  <div id="jobs">{% include "_jobs.html" %}</div>
+  <section class="activity">
+    <div class="sechead"><h2>Activity</h2><span class="small muted">Also kept in <span class="m raw">ostracker.log</span> in the collection</span></div>
+    <div id="activity">{% include "_activity.html" %}</div>
+  </section>
+</main>
+{% endblock %}

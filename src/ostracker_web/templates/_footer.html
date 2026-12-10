@@ -1,0 +1,8 @@
+{# The current download along the Catalogue's bottom (sent again live by /events). #}
+{% if footer %}{% set name, percent, text, job = footer %}
+<a class="strong" href="/downloads">Downloads</a>
+{% if name %}<span class="m raw name">{{ name }}</span>{% endif %}
+{% if percent >= 0 %}<progress class="grow" max="100" value="{{ percent }}" aria-label="{{ name }}"></progress>{% else %}<div class="grow"></div>{% endif %}
+<span class="m small muted">{{ text }}</span>
+<form method="post" action="/jobs/pause-all"><button class="b small">Pause</button></form>
+{% endif %}

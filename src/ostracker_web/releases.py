@@ -90,6 +90,13 @@ class Checker:
         with self.lock:
             return bool(self.running) if eid is None else eid in self.running
 
+    def record(self, eid, follow, result):
+        """Keep a check's result (a download's plan counts as one: it looked at the sources)."""
+        with self.lock:
+            self.results[eid] = {"checked": self.clock(), "follow": follow, "summary": result}
+            self.version += 1
+        self._save()
+
     # -- checking --
     def check(self, eid):
         """Check one system in the background (nothing if it's being checked already)."""
@@ -140,9 +147,7 @@ class Checker:
                 result = summary(p, entry)
             except Exception as e:           # plan() reports the sources' problems itself
                 result = {"lines": [], "waiting": [], "ended": [], "errors": [["all", f"{type(e).__name__}: {e}"]]}
-            with self.lock:
-                self.results[eid] = {"checked": self.clock(), "follow": follow, "summary": result}
-            self._save()
+            self.record(eid, follow, result)
         finally:
             with self.lock:
                 self.running.discard(eid)

@@ -1,0 +1,28 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="narrow ask">
+  {% if todo %}
+  <h1>Update all?</h1>
+  <p>{% if files %}{{ files }} file{{ "" if files == 1 else "s" }}{% if size %}, {{ human(size) }},{% endif %} from {% endif %}{{ todo|length }} system{{ "" if todo|length == 1 else "s" }}. Each is checked again first, so a release that came out since the last check is included.</p>
+  <table class="t">
+    <tbody>
+      {% for eid, name, files, known in todo %}
+      <tr>
+        <th scope="row">{{ name }}</th>
+        <td>{% if not known %}<span class="muted">Not checked yet</span>{% elif not files %}<span class="muted">Old release lines go to the archive</span>{% else %}{% for version, fname, size in files %}<div class="m raw small">{{ fname }}</div>{% endfor %}{% endif %}</td>
+        <td class="m small">{% set n = files|sum(attribute=2) %}{{ human(n) if n else "" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="buttons">
+    <a class="b" href="{{ back }}">Not now</a>
+    <form method="post" action="/update-all"><button class="b primary">Download</button></form>
+  </div>
+  {% else %}
+  <h1>Nothing to update</h1>
+  <p>Everything you follow is up to date, as of the last check.</p>
+  <div class="buttons"><a class="b" href="{{ back }}">Back</a></div>
+  {% endif %}
+</main>
+{% endblock %}

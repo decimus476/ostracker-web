@@ -10,7 +10,7 @@
     <div class="grow"></div>
     <span class="small muted">{% if checking %}Checking…{% elif checked %}Checked {{ checked }}{% endif %}</span>
     <form method="post" action="/check"><button class="b small"{% if not followed %} disabled{% endif %}>Check all</button></form>
-    <button class="b small primary" disabled title="Downloads come in build step 3">Update all{% if updates %} ({{ updates }}){% endif %}</button>
+    {% if updates %}<a class="b small primary" href="/update-all">Update all ({{ updates }})</a>{% else %}<button class="b small primary" disabled>Update all</button>{% endif %}
   </div>
   {% if collection_missing %}
   <div class="banner bad" role="alert">The collection folder isn't there: check the container's <span class="m raw">/data</span> volume.</div>
@@ -28,7 +28,7 @@
     <h1>Welcome to OS Tracker</h1>
     <p>You don't follow any systems yet. The Follow page comes in a later build step; until then,
       choose them with the command line inside the container, for example:</p>
-    <pre class="m raw">docker exec ostracker-web python3 /app/ostracker.py follow debian --edition netinst</pre>
+    <pre class="m raw">{{ exec_hint }} follow debian --edition netinst</pre>
     <p class="muted"><span class="m raw">list</span> shows every system, <span class="m raw">explain &lt;id&gt; --all</span> its editions and channels.</p>
   </main>
   {% else %}
@@ -59,7 +59,8 @@
         <a class="b" href="/files">Files</a>
         {% if d.notes_href %}<a class="b" href="{{ d.notes_href }}">Notes</a>{% endif %}
         <button class="b" disabled title="The Follow page comes in build step 4">Unfollow</button>
-        <button class="b primary" disabled title="Downloads come in build step 3">Update</button>
+        {% if d.job %}<a class="b primary" href="/downloads">{{ "Paused" if d.job.state == "paused" else "Updating…" }}</a>
+        {% else %}<form method="post" action="/update/{{ d.eid }}"><button class="b primary">Update</button></form>{% endif %}
       </div>
       {% for e in d.errors %}
       <div class="banner bad" role="alert"><span>Couldn't check: {{ e }}</span>

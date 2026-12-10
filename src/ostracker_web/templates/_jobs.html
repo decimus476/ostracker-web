@@ -1,0 +1,50 @@
+{# The queue and the finished downloads (sent again live by /events). #}
+{% if busy %}<div class="banner warn" role="status">OS Tracker's command line is working on the collection: downloads start when it has finished.</div>{% endif %}
+<section class="queue">
+  <h2>Queue</h2>
+  {% if rows %}
+  <div class="scroll">
+  <table class="t jobs">
+    <thead><tr><th scope="col">System</th><th scope="col">File</th><th scope="col">Progress</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <th scope="row">{{ r.system }}</th>
+        <td class="m raw name">{{ r.name }}</td>
+        <td><div class="progress">
+          {% if r.percent >= 0 %}<progress class="{{ r.tone }}" max="100" value="{{ r.percent }}" aria-label="{{ r.name or r.system }}"></progress>{% endif %}
+          <span class="m small muted">{{ r.text }}</span></div></td>
+        <td class="actions">
+          {% for label, url, how in r.actions %}
+          {% if how == "ask" %}<a class="b small{% if label == 'Cancel' %} danger{% endif %}" href="{{ url }}">{{ label }}</a>
+          {% else %}<form method="post" action="{{ url }}">{% if label == "Remove" %}<input type="hidden" name="name" value="{{ r.name }}">{% endif %}<button class="b small{% if label == 'Remove' %} danger{% endif %}">{{ label }}</button></form>{% endif %}
+          {% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted small">Nothing is queued. <span class="strong">Update</span> on a system in the Catalogue, or <span class="strong">Update all</span>, starts a download.</p>
+  {% endif %}
+</section>
+{% if finished %}
+<section class="done">
+  <div class="sechead"><h2>Finished</h2><form method="post" action="/jobs/clear"><button class="linkish small">Clear</button></form></div>
+  <div class="scroll">
+  <table class="t jobs">
+    <tbody>
+      {% for f in finished %}
+      <tr>
+        <th scope="row">{{ f.system }}</th>
+        <td class="{{ f.tone }}">{{ f.state }}</td>
+        <td class="small muted">{{ f.detail }}</td>
+        <td class="actions">{% if f.retry %}<form method="post" action="/jobs/{{ f.job }}/resume"><button class="b small">Try again</button></form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
