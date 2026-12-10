@@ -14,3 +14,6 @@ What's new in each version of ostracker-web (OS Tracker in the browser).
   Downloads page shows each file's progress, speed and time left, with Pause, Resume, Cancel
   and Remove, and an activity log (also kept in ostracker.log in the collection). The current
   download shows along the bottom of the Catalogue, and the top bar counts what's left.
+- Follow: choose the systems you follow, their channels, editions and release lines, the CPU
+  types, and how many old versions to keep (for everything, or per line), all saved to the
+  same settings as OS Tracker's command line. Unfollow is also on the Catalogue.

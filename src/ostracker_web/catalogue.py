@@ -161,6 +161,20 @@ def to_update(backend, checker):
     return out
 
 
+def keep_text(settings, eid, line, ended=False, archived=False):
+    """The Keep column: (text, tone), by OS Tracker's rules (its keep_count): the line's own
+    count, else for a line that has ended (nothing current, only its archive) everything while
+    keep_ended is on, else the default. "Not set" (amber) when nobody chose and old versions
+    pile up: a settings file from before OS Tracker 0.3.0 has no default."""
+    n = T.keep_count(settings, eid, line, ended)
+    chosen = f"{eid}/{line}" in settings["keep"] or settings.get("keep_default") is not None
+    if n is None:
+        if ended and settings.get("keep_ended", True) and f"{eid}/{line}" not in settings["keep"]:
+            return "Kept (ended)", ""
+        return ("Keep all", "") if chosen else (("Not set", "warn") if archived else ("", ""))
+    return ("Keep none" if n == 0 else f"Keep {n}"), ""
+
+
 def whats_new(backend, checker, prefs, followed):
     """("New since your last visit" items [(text, tone)], whether there's anything to mark).
     The first visit records what there is without calling it new, and so does a newly followed
@@ -284,11 +298,8 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
             row.on_disk = dl.version
             if dl.archived:
                 row.archive = f"{dl.archived} · {human(dl.archived_bytes)}"
-        keep = settings["keep"].get(f"{eid}/{ln}")
-        if keep is not None:
-            row.keep = f"Keep {keep}"
-        elif dl and dl.archived:
-            row.keep, row.keep_tone = "Not set", "warn"
+        row.keep, row.keep_tone = keep_text(settings, eid, ln, ended=bool(dl) and not dl.version,
+                                            archived=bool(dl and dl.archived))
         if ln in s["ended"]:
             row.tag = Tag("END OF LIFE", "warn")
         elif l and any(f["need"] for f in l["files"]):

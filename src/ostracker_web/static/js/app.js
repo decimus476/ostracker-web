@@ -46,4 +46,72 @@
     });
     source.addEventListener("catalogue", redrawCatalogue);
   });
+
+  // ---- The Follow page: kind tabs, the filter, the save bar's count of changes ----
+  function setUpFollow(form) {
+    var note = form.querySelector("[data-save-note]");
+    var first = note.textContent;
+
+    form.addEventListener("click", function (e) {
+      var tab = e.target.closest("[data-follow-tab]");
+      if (!tab) return;
+      e.preventDefault();
+      var kind = tab.getAttribute("data-follow-tab");
+      form.querySelectorAll("[data-follow-tab]").forEach(function (t) {
+        if (t === tab) t.setAttribute("aria-current", "true");
+        else t.removeAttribute("aria-current");
+      });
+      form.querySelectorAll("[data-follow-panel]").forEach(function (p) {
+        p.hidden = p.getAttribute("data-follow-panel") !== kind;
+      });
+      form.querySelector("[data-follow-kind]").value = kind;
+      history.replaceState(null, "", "/follow?kind=" + encodeURIComponent(kind));
+    });
+
+    function changes() {
+      var n = 0;
+      form.querySelectorAll("input[type=checkbox], input[type=radio]").forEach(function (i) {
+        if (i.checked !== i.defaultChecked && (i.type === "checkbox" || i.checked)) n++;
+      });
+      form.querySelectorAll("select").forEach(function (s) {
+        for (var i = 0; i < s.options.length; i++) {
+          if (s.options[i].selected !== s.options[i].defaultSelected) { n++; break; }
+        }
+      });
+      return n;
+    }
+    form.addEventListener("change", function () {
+      var n = changes();
+      note.textContent = n ? n + (n === 1 ? " change" : " changes") + " not saved" : first;
+    });
+    form.addEventListener("reset", function () {
+      setTimeout(function () { note.textContent = first; }, 0);
+    });
+
+    var filter = document.querySelector("[data-filter]");
+    if (filter) {
+      filter.hidden = false;
+      filter.querySelector("input").addEventListener("input", function (e) {
+        var q = e.target.value.trim().toLowerCase();
+        form.querySelectorAll("[data-follow-panel] tbody").forEach(function (body) {
+          var group = null, any = false;
+          body.querySelectorAll("tr.group, tr.sys").forEach(function (tr) {
+            if (tr.classList.contains("group")) {
+              if (group) group.hidden = !any;
+              group = tr; any = false;
+              return;
+            }
+            tr.hidden = q !== "" && tr.getAttribute("data-name").indexOf(q) === -1;
+            if (!tr.hidden) any = true;
+          });
+          if (group) group.hidden = !any;
+        });
+      });
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var form = document.querySelector("[data-follow-form]");
+    if (form) setUpFollow(form);
+  });
 })();

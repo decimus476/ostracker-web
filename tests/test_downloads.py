@@ -153,8 +153,20 @@ class UpdateTest(DownloadCase):
         self.wait()
         line = self.folder("debian") / "13"
         self.assertTrue((line / "debian-13.3.0-amd64-netinst.iso").exists())
-        self.assertTrue((line / "_archive" / "13.2.0" / "debian-13.2.0-amd64-netinst.iso").exists())
-        self.assertIn("Debian 13: moved", " ".join(l.text for l in app.state.activity.last()))
+        # a new setup keeps no old versions: archived, then removed
+        self.assertFalse((line / "_archive" / "13.2.0").exists())
+        log = " ".join(l.text for l in app.state.activity.last())
+        self.assertIn("Debian 13: moved", log)
+        self.assertIn("removed old version(s) 13.2.0 (keeping no old versions)", log)
+        # keeping them
+        s = T.load_settings()
+        s["keep_default"] = None
+        T.save_settings(s)
+        self.source.releases.clear()
+        self.publish("debian", "13.4.0", "13")
+        self.post(client, "/update/debian")
+        self.wait()
+        self.assertTrue((line / "_archive" / "13.3.0" / "debian-13.3.0-amd64-netinst.iso").exists())
 
     def test_nothing_new(self):
         self.follow("debian")

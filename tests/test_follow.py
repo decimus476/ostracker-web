@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Follow page (build step 4): what it shows, and what Save writes to OS Tracker's
+settings.json (shared with the command line). Unfollow from the Catalogue. Offline."""
+
+import _env  # noqa: F401  (first: paths and throwaway folders)
+
+import unittest
+
+from ostracker import tracker as T
+from test_catalogue import ORIGIN, Case
+
+
+def form(**extra):
+    """A Follow form as the page sends it when nothing was changed: Debian (stable) followed."""
+    data = {"kind": "linux", "cpu": ["x86-64"], "keep_default": "0", "keep_ended": "on",
+            "follow": ["debian"], "ch:debian": ["stable"], "ed:debian": ["netinst"],
+            "ch:fedora": ["stable"], "ch:memtest": ["stable"], "ch:freebsd": ["stable"]}
+    data.update(extra)
+    return data
+
+
+class FollowTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.follow("debian")
+        self.source.publish("debian", "13.3.0", "13")
+        self.source.publish("debian", "12.13.0", "12")
+        self.app_, self.client = self.app()
+        self.checked(self.app_)
+
+    def save(self, **extra):
+        return self.client.post("/follow", data=form(**extra), headers=ORIGIN)
+
+    def test_the_page(self):
+        text = self.client.get("/follow").text
+        self.assertIn("Following 1 of 4 systems", text)
+        self.assertIn('data-follow-tab="linux" aria-current="true">Linux <span class="m count">1 / 3</span>', text)
+        self.assertIn('data-follow-tab="bsd">BSD <span class="m count">0 / 1</span>', text)
+        self.assertIn('name="follow" value="debian" checked', text)
+        self.assertIn('name="follow" value="fedora">', text)                      # not followed
+        self.assertIn("Main edition: Net install", text)
+        self.assertIn("Stable (the only one)", text)                              # Fedora here
+        self.assertIn('name="ch:debian" value="rolling">', text)                  # Debian has two
+        self.assertIn("Every supported line", text)
+        self.assertIn('name="line:debian" value="13" checked', text)
+        self.assertIn('name="keep:debian/13"', text)
+        self.assertIn("NEW 13.3.0", text)
+        self.assertIn("Not followed", text)
+        self.assertIn('<option value="0" selected>None (newest only)</option>', text)    # a new setup
+        self.assertIn('name="keep_ended" checked', text)
+        self.assertIn('hidden>', self.client.get("/follow?kind=bsd").text)       # the other tab hidden
+
+    def test_save(self):
+        r = self.save(**{"follow": ["debian", "fedora"], "ed:fedora": ["netinst", "dvd"],
+                         "ch:debian": ["stable", "rolling"], "lines:debian": "some", "line:debian": ["13"],
+                         "keep:debian/13": "3", "keep:debian/12": "all", "cpu": ["x86-64", "arm64"],
+                         "keep_default": "all"})
+        self.assertEqual((r.status_code, r.headers["location"]), (303, "/follow?kind=linux&saved=1"))
+        s = T.load_settings()
+        self.assertEqual(s["follow"]["debian"], {"channels": ["stable", "rolling"], "editions": ["netinst"],
+                                                 "lines": ["13"]})
+        self.assertEqual(s["follow"]["fedora"], {"channels": ["stable"], "editions": ["netinst", "dvd"],
+                                                 "lines": None})
+        self.assertEqual(s["keep"], {"debian/13": 3, "debian/12": None})
+        self.assertEqual((s["cpu"], s["keep_default"], s["keep_ended"]), (["x86-64", "arm64"], None, True))
+        self.assertIn("Saved.", self.client.get("/follow?saved=1").text)
+        self.app_.state.checker.wait()                       # what changed is checked again
+        self.assertIn(("fedora", "stable"), self.source.calls)
+
+    def test_unticked_is_unfollowed_and_keep_counts_stay(self):
+        s = T.load_settings()
+        s["keep"]["debian/13"] = 2
+        T.save_settings(s)
+        self.save(follow=[], **{"keep:debian/13": "2"})
+        s = T.load_settings()
+        self.assertEqual(s["follow"], {})
+        self.assertEqual(s["keep"], {"debian/13": 2})
+
+    def test_defaults_when_nothing_ticked(self):
+        self.save(follow=["debian", "fedora"], **{"ch:fedora": [], "ed:fedora": ["nonsense"]})
+        self.assertEqual(T.load_settings()["follow"]["fedora"],
+                         {"channels": ["stable"], "editions": ["netinst"], "lines": None})
+
+    def test_default_editions_stay_unwritten(self):
+        s = T.load_settings()
+        del s["follow"]["debian"]["editions"]                # a record from before editions
+        T.save_settings(s)
+        self.assertEqual(self.save().status_code, 303)
+        self.assertNotIn("editions", T.load_settings()["follow"]["debian"])
+
+    def test_keep_back_to_default(self):
+        self.save(**{"keep:debian/13": "1"})
+        self.assertEqual(T.load_settings()["keep"], {"debian/13": 1})
+        self.save(**{"keep:debian/13": "default", "keep:nothere/1": "3"})
+        self.assertEqual(T.load_settings()["keep"], {})
+
+    def test_keep_ended_off(self):
+        self.save(keep_ended="")
+        self.assertIs(T.load_settings()["keep_ended"], False)
+
+    def test_a_cpu_type_is_needed(self):
+        r = self.save(cpu=[])
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Choose at least one CPU type", r.text)
+        self.assertEqual(T.load_settings()["cpu"], ["x86-64"])
+
+    def test_other_settings_are_kept(self):
+        s = T.load_settings()
+        s["frequency"]["debian"] = "weekly"
+        s["follow"]["debian"]["extra"] = "kept"            # something a newer version wrote
+        T.save_settings(s)
+        self.save()
+        s = T.load_settings()
+        self.assertEqual(s["frequency"], {"debian": "weekly"})
+        self.assertEqual(s["follow"]["debian"]["extra"], "kept")
+        self.assertEqual(s["root"], str(self.settings.data_dir))
+
+    def test_needs_origin(self):
+        self.assertEqual(self.client.post("/follow", data=form()).status_code, 403)
+        self.assertEqual(self.client.post("/unfollow/debian").status_code, 403)
+
+    def test_unfollow_from_the_catalogue(self):
+        self.assertIn('action="/unfollow/debian"', self.client.get("/?id=debian").text)
+        r = self.client.post("/unfollow/debian", headers=ORIGIN)
+        self.assertEqual((r.status_code, r.headers["location"]), (303, "/?kind=linux"))
+        self.assertEqual(T.load_settings()["follow"], {})
+        self.assertEqual(self.client.post("/unfollow/debian", headers=ORIGIN).status_code, 404)
+        self.assertIn("Choose what to follow", self.client.get("/").text)      # the welcome
+
+
+class LabelTest(unittest.TestCase):
+    def test_keep_labels(self):
+        from ostracker_web.follow import keep_label
+        self.assertEqual([keep_label(x) for x in (None, "all", 0, "0", 3)],
+                         ["Every one", "Every one", "None (newest only)", "None (newest only)", "3 per line"])
+
+
+if __name__ == "__main__":
+    unittest.main()

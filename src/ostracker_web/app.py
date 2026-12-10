@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from . import __version__, catalogue, downloadview, notes
+from . import __version__, catalogue, downloadview, follow, notes
 from .activity import ActivityLog, Tee
 from .backend import Backend
 from .jobs import Downloads
@@ -266,10 +266,41 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
                     entry=entry, eid=eid, release=l, notes=notes.render(l["notes"]) if l["notes"] else "",
                     back=catalogue._link(id=eid, channel=l["channel"], line=l["line"]))
 
-    # -- downloads --
     def followed_or_404(eid):
         return None if eid in backend.followed() else PlainTextResponse(
             "You don't follow that system.", status_code=404)
+
+    # -- the Follow page --
+    @app.get("/follow")
+    def show_follow(request: Request, kind: str = "", saved: str = ""):
+        return page(request, "follow.html", title="Follow", active="/follow", saved=saved,
+                    error="", **follow.context(backend, checker, kind[:20]))
+
+    @app.post("/follow")
+    async def save_follow(request: Request):
+        form = await request.form()
+        kind = str(form.get("kind", ""))[:20]
+        try:
+            changed = follow.save(backend, form)
+        except follow.FormError as e:
+            return page(request, "follow.html", status=400, title="Follow", active="/follow",
+                        saved="", error=str(e), **follow.context(backend, checker, kind))
+        for eid in changed:                    # new choices: their release checks start now
+            checker.check(eid)
+        if changed:
+            activity.add(f"Follow: saved ({len(changed)} system{'' if len(changed) == 1 else 's'} to check)",
+                         log=False)
+        return RedirectResponse(f"/follow?kind={kind}&saved=1" if kind else "/follow?saved=1", status_code=303)
+
+    @app.post("/unfollow/{eid}")
+    def unfollow(request: Request, eid: str):
+        if (refused := followed_or_404(eid)) is not None:
+            return refused
+        follow.unfollow(backend, eid)
+        activity.add(f"{backend.entries[eid]['name']}: no longer followed (its files stay)", log=False)
+        return RedirectResponse(f"/?kind={backend.entries[eid]['kind']}", status_code=303)
+
+    # -- downloads --
 
     @app.post("/update/{eid}")
     def update_one(request: Request, eid: str):
@@ -420,8 +451,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         route.__name__ = f"page_{title.lower()}"
         app.get(path)(route)
 
-    for path, title, step in (("/follow", "Follow", 4), ("/files", "Files", 5),
-                              ("/settings", "Settings", 6)):
+    for path, title, step in (("/files", "Files", 5), ("/settings", "Settings", 6)):
         placeholder(path, title, step)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")

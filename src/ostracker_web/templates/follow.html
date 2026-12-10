@@ -1,0 +1,111 @@
+{% extends "_page.html" %}
+{% block page %}
+<main class="wide follow">
+  <div class="pagehead">
+    <div class="title">
+      <h1>Choose what to follow</h1>
+      <div class="small muted">Following {{ followed }} of {{ total }} systems. Each run downloads the newest release of every line you follow.</div>
+    </div>
+    <div class="grow"></div>
+    <label class="cap filter" data-filter hidden>Filter
+      <input type="search" placeholder="Name" autocomplete="off">
+    </label>
+  </div>
+  {% if saved %}<div class="banner ok" role="status">Saved. Release checks for what changed are running: the Catalogue shows them.</div>{% endif %}
+  {% if error %}<div class="banner bad" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/follow" data-follow-form>
+    <input type="hidden" name="kind" value="{{ kind }}" data-follow-kind>
+    <section class="everything" aria-labelledby="h-everything">
+      <h2 id="h-everything">For everything</h2>
+      <fieldset class="ticks">
+        <legend>CPU types</legend>
+        {% for c, name, on in cpus %}<label class="check"><input type="checkbox" name="cpu" value="{{ c }}"{% if on %} checked{% endif %}> {{ name }}</label>{% endfor %}
+      </fieldset>
+      <label class="pair"><span class="muted">Old versions to keep</span>
+        <select name="keep_default">
+          {% for v, label in keep_choices %}<option value="{{ v }}"{% if v == keep_default %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="keep_ended"{% if keep_ended %} checked{% endif %}> Keep lines past end of life</label>
+    </section>
+    <nav class="kinds" aria-label="Kinds">
+      {% for k, name, _ in panels %}{% set n, all = counts[k] %}
+      <a href="/follow?kind={{ k }}" data-follow-tab="{{ k }}"{% if k == kind %} aria-current="true"{% endif %}>{{ name }} <span class="m count">{{ n }} / {{ all }}</span></a>
+      {% endfor %}
+    </nav>
+    {% for k, name, sections in panels %}
+    <div class="scroll" data-follow-panel="{{ k }}"{% if k != kind %} hidden{% endif %}>
+    <table class="t follows">
+      <thead><tr><th scope="col">System</th><th scope="col">Channels</th><th scope="col">Editions</th><th scope="col">Lines</th><th scope="col">Size each run</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        {% for sname, rows in sections %}
+        <tr class="group"><th colspan="6" scope="colgroup">{{ sname }}</th></tr>
+        {% for r in rows %}
+        <tr class="sys" data-name="{{ r.name|lower }}">
+          <th scope="row"><label class="check name"><input type="checkbox" class="follow" name="follow" value="{{ r.eid }}"{% if r.followed %} checked{% endif %}> {{ r.name }}</label></th>
+          <td data-label="Channels">
+            {% if r.channels|length == 1 %}{% set c, cname, _ = r.channels[0] %}
+            <span class="muted">{{ cname }} (the only one)</span><input type="hidden" name="ch:{{ r.eid }}" value="{{ c }}">
+            {% else %}
+            <span class="def muted">{% for c, cname, on in r.channels if on %}{{ cname }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+            <fieldset class="opts stack"><legend class="sr">Channels of {{ r.name }}</legend>
+              {% for c, cname, on in r.channels %}<label class="check"><input type="checkbox" name="ch:{{ r.eid }}" value="{{ c }}"{% if on %} checked{% endif %}> {{ cname }}</label>{% endfor %}
+            </fieldset>
+            {% endif %}
+          </td>
+          <td data-label="Editions">
+            <span class="def muted">Main edition: {{ r.main_edition }}</span>
+            <fieldset class="opts wrap"><legend class="sr">Editions of {{ r.name }}</legend>
+              {% for id, ename, on in r.shown %}<label class="check"><input type="checkbox" name="ed:{{ r.eid }}" value="{{ id }}"{% if on %} checked{% endif %}> {{ ename }}</label>{% endfor %}
+              {% if r.more %}
+              <details><summary>+{{ r.more|length }} more</summary>
+                <div class="wrap">{% for id, ename, on in r.more %}<label class="check"><input type="checkbox" name="ed:{{ r.eid }}" value="{{ id }}"{% if on %} checked{% endif %}> {{ ename }}</label>{% endfor %}</div>
+              </details>
+              {% endif %}
+            </fieldset>
+          </td>
+          <td data-label="Lines">
+            <span{% if not r.followed %} class="muted"{% endif %}>{{ r.lines_text }}</span>
+            {% if r.lines %}
+            <details class="opts lines"><summary>Change</summary>
+              {% set numbered = r.lines|rejectattr("rolling")|list %}
+              {% if numbered %}
+              <fieldset class="stack"><legend class="sr">Release lines of {{ r.name }}</legend>
+                <label class="check"><input type="radio" name="lines:{{ r.eid }}" value="all"{% if r.lines_all %} checked{% endif %}> Every supported line</label>
+                <label class="check"><input type="radio" name="lines:{{ r.eid }}" value="some"{% if not r.lines_all %} checked{% endif %}> Only the ones ticked below</label>
+              </fieldset>
+              {% endif %}
+              <table class="mini">
+                <thead><tr><th scope="col">Line</th><th scope="col">Old versions</th></tr></thead>
+                <tbody>
+                {% for l in r.lines %}
+                <tr>
+                  <th scope="row">{% if l.rolling %}<span class="m">{{ l.line }}</span>{% else %}<label class="check"><input type="checkbox" name="line:{{ r.eid }}" value="{{ l.line }}"{% if l.followed %} checked{% endif %}> <span class="m">{{ l.line }}</span></label>{% endif %}</th>
+                  <td><select name="keep:{{ r.eid }}/{{ l.line }}" aria-label="Old versions {{ r.name }} {{ l.line }} keeps">
+                    {% for v, label in line_choices %}<option value="{{ v }}"{% if v == l.keep %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                  </select></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </details>
+            {% endif %}
+          </td>
+          <td class="m" data-label="Size each run">{{ r.size }}</td>
+          <td>{% if r.status.tone in ("accent", "bad") %}<span class="tag {{ r.status.tone }}">{{ r.status.text }}</span>{% else %}<span class="muted small">{{ r.status.text }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endfor %}
+    <div class="savebar">
+      <span class="strong" data-save-note>Changes are saved to OS Tracker's settings.json, shared with its command line.</span>
+      <div class="grow"></div>
+      <button type="reset" class="b">Undo</button>
+      <button type="submit" class="b primary">Save</button>
+    </div>
+  </form>
+</main>
+{% endblock %}

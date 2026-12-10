@@ -133,8 +133,14 @@ identity provider. A light theme if someone asks for it.
         the server's. Noticed: when a download stops (pause, cancel, failure), OS Tracker's
         `run()` still saves that release's checksum files beside the old images (its command
         line does the same); worth a look in OS Tracker.
-  - [ ] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
-        `settings.json`.
+  - [x] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
+        `settings.json`. One form for every kind (tabs, a filter, a save bar with a count of
+        unsaved changes, Undo); what changed is checked again after Save; Unfollow on the
+        Catalogue. Needed OS Tracker 0.3.0 first (the Dockerfile is now on
+        `ostracker:0.3.0`): the default keep count for every line (`keep_default`, 0 on a new
+        setup) and whether a line past its end of life keeps its last files (`keep_ended`),
+        both set here under "For everything". The Catalogue's Keep column reads them through
+        OS Tracker's `keep_count`.
   - [ ] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,
         `trim`, `delete`).
   - [ ] **6. Settings:** schedule, disk space, signature checks, folders, GitHub token,

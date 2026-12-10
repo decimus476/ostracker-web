@@ -154,6 +154,45 @@ footer.current a { color: var(--fg); text-decoration: none; }
 footer.current progress { flex: 1 1 200px; width: auto; }
 footer.current form { display: inline; }
 
+/* -- Follow -- */
+.follow form { display: flex; flex-direction: column; gap: 16px; }
+.filter { display: flex; flex-direction: column; gap: 4px; }
+.filter input { width: 220px; }
+.everything { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: 3px; background: var(--side); font-size: 13px; }
+.everything h2 { flex-basis: 100%; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.ticks legend { float: left; margin-right: 6px; color: var(--muted); }
+.pair { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+select { padding: 6px 8px; border: 1px solid var(--strong); border-radius: 3px; background: var(--bg); color: var(--fg);
+  font: inherit; text-transform: inherit; }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+.kinds.kinds { border-bottom: 1px solid var(--line); }
+.follows { min-width: 900px; }
+.follows th[scope=col]:nth-child(1) { width: 19%; } .follows th[scope=col]:nth-child(2) { width: 15%; }
+.follows th[scope=col]:nth-child(3) { width: 31%; } .follows th[scope=col]:nth-child(4) { width: 14%; }
+.follows th[scope=col]:nth-child(5) { width: 10%; }
+.follows td, .follows th { vertical-align: top; text-align: left; }
+.follows tr.group th { padding-top: 16px; font-size: 11px; letter-spacing: .06em; text-transform: var(--cap); color: var(--muted); }
+.follows .name { display: flex; gap: 8px; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 4px; }
+.wrap { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.follows details summary { cursor: pointer; color: var(--accent); }
+.follows details .wrap { margin-top: 4px; }
+.follows details.lines { margin-top: 4px; }
+.follows details.lines[open] { display: flex; flex-direction: column; gap: 6px; }
+.mini { border-collapse: collapse; font-size: 12px; }
+.mini th, .mini td { padding: 3px 8px 3px 0; text-align: left; font-weight: 400; }
+.mini thead th { color: var(--muted); }
+.mini select { padding: 3px 6px; }
+/* a system that isn't followed shows its defaults; its choices appear once it's ticked */
+tr.sys:not(:has(input.follow:checked)) .opts { display: none; }
+tr.sys:has(input.follow:checked) .def { display: none; }
+tr.sys:not(:has(input.follow:checked)) > th { font-weight: 400; color: var(--muted); }
+.savebar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+  padding: 12px 24px; margin: 0 -32px -24px; border-top: 1px solid var(--strong); background: var(--bg); font-size: 13px; }
+
 /* -- the Catalogue -- */
 .catalogue { flex-grow: 1; display: flex; flex-direction: column; }
 .kindbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 16px; border-bottom: 1px solid var(--line); }
@@ -206,6 +245,15 @@ footer.current form { display: inline; }
   .jobs .actions { text-align: left; padding-top: 6px; }
   .jobs .actions .b { min-height: 40px; }
   footer.current { padding: 8px 16px; }
+  .savebar { margin: 0 -16px -16px; padding: 10px 16px; bottom: 53px; }
+  .filter input { width: 100%; }
+  .follows { min-width: 0; }
+  .follows tr.group th { padding-top: 12px; }
+  .follows .mini { display: table; } .follows .mini thead { display: table-header-group; }
+  .follows .mini tbody { display: table-row-group; } .follows .mini tr { display: table-row; padding: 0; border: 0; }
+  .follows .mini th, .follows .mini td { display: table-cell; padding: 3px 8px 3px 0; }
+  .follows td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); }
+  .follows td[data-label="Size each run"]:empty, .follows td[data-label="Lines"]:has(> span:empty:only-child) { display: none; }
   footer.current .name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   footer.current progress { flex: 0 0 72px; }
   footer.current form, footer.current > .muted { display: none; }

@@ -248,8 +248,8 @@ class PageTest(Case):
         self.assertIn("DF9B 9C49 EAA9 2984", text)
         rows = catalogue.detail(self.app_.state.backend, self.app_.state.checker, T.load_settings(), "debian")
         got = [(l.line, l.latest, l.end, l.on_disk, l.archive, l.keep, l.tag.text) for l in rows.lines]
-        self.assertEqual(got, [("13", "13.3.0", "2030-06-30", "13.2.0", "2 · 2 KB", "Not set", "UPDATE"),
-                               ("12", "12.13.0", "2027-06-10", "12.13.0", "", "", "UP TO DATE")])
+        self.assertEqual(got, [("13", "13.3.0", "2030-06-30", "13.2.0", "2 · 2 KB", "Keep none", "UPDATE"),
+                               ("12", "12.13.0", "2027-06-10", "12.13.0", "", "Keep none", "UP TO DATE")])
         self.assertTrue(rows.show_released and rows.show_end)
         self.assertIn("Supported to", text)
         self.assertIn('href="/notes/debian?line=13">Notes', text)          # it has notes
@@ -257,6 +257,18 @@ class PageTest(Case):
         rolling = catalogue.detail(self.app_.state.backend, self.app_.state.checker, T.load_settings(), "debian",
                                    channel="rolling")
         self.assertEqual([(l.line, l.latest) for l in rolling.lines], [("rolling", "20261207")])
+
+    def test_keep_from_settings_before_0_3_0(self):
+        s = T.load_settings()
+        s["keep_default"] = None                      # an older settings file: nothing chosen
+        T.save_settings(s)
+        d = catalogue.detail(self.app_.state.backend, self.app_.state.checker, T.load_settings(), "debian")
+        self.assertEqual([(l.line, l.keep, l.keep_tone) for l in d.lines],
+                         [("13", "Not set", "warn"), ("12", "", "")])          # only 13 has old versions
+        s["keep"]["debian/13"] = None
+        T.save_settings(s)
+        d = catalogue.detail(self.app_.state.backend, self.app_.state.checker, T.load_settings(), "debian")
+        self.assertEqual(d.lines[0].keep, "Keep all")
 
     def test_keep_count_shown(self):
         s = T.load_settings()

@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Follow page: what you follow and how, read from and saved to OS Tracker's settings.json
+(the same file `ostracker follow` / `keep` / `cpu` change).
+
+    settings["cpu"]            CPU types, for everything
+    settings["keep_default"]   old versions a line keeps without a count of its own (None = all)
+    settings["keep_ended"]     a line past its end of life keeps its last release
+    settings["follow"][id]     {"channels": [...], "editions": [...], "lines": None | [...]}
+    settings["keep"]["id/line"]  a line's own keep count (None = every old version)
+
+The page is one form for every system of every kind; `save` reads it back. A system whose
+follow box isn't ticked is unfollowed (its files stay, and so do its keep counts).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ostracker import tracker as T
+
+from .catalogue import CHANNEL_NAMES, CPU_NAMES, Tag, _has_new, _newest, human
+
+SHOWN_EDITIONS = 4           # editions shown before "+N more"
+KEEP_CHOICES = ["0", "1", "2", "3", "5", "10", "all"]
+
+
+def keep_label(n) -> str:
+    """For the keep selects: "None (newest only)", "1 per line", "Every one"."""
+    if n in (None, "all"):
+        return "Every one"
+    n = int(n)
+    return "None (newest only)" if n == 0 else f"{n} per line"
+
+
+def keep_value(n) -> str:
+    return "all" if n is None else str(n)
+
+
+@dataclass
+class Line:
+    line: str
+    followed: bool                 # ticked when choosing lines
+    keep: str                      # "default", "all" or a number
+    rolling: bool = False          # a channel's own line (rolling, testing): always followed
+
+
+@dataclass
+class Row:
+    eid: str
+    name: str
+    section: str
+    followed: bool
+    channels: list = field(default_factory=list)    # [(id, name, ticked)]
+    editions: list = field(default_factory=list)    # [(id, name, ticked)]
+    main_edition: str = ""
+    lines_all: bool = True
+    lines: list = field(default_factory=list)       # [Line]
+    lines_text: str = ""
+    size: str = ""
+    status: Tag = None
+
+    @property
+    def shown(self):
+        """Editions shown at once: the ticked ones first, then the rest up to SHOWN_EDITIONS."""
+        ticked = [e for e in self.editions if e[2]]
+        rest = [e for e in self.editions if not e[2]]
+        n = max(SHOWN_EDITIONS, len(ticked))
+        return (ticked + rest)[:n]
+
+    @property
+    def more(self):
+        shown = {e[0] for e in self.shown}
+        return [e for e in self.editions if e[0] not in shown]
+
+
+def _known_lines(backend, eid, follow, result):
+    """Release lines worth listing for a system: from its last check, what's on disk, and what
+    it follows now. Newest first (numbered lines), then channel lines."""
+    found = set()
+    for l in (result or {}).get("summary", {}).get("lines", []):
+        found.add(l["line"])
+    for w in (result or {}).get("summary", {}).get("waiting", []):
+        found.add(w["line"])
+    found |= set(backend.on_disk(eid))
+    found |= set((follow or {}).get("lines") or [])
+
+    def order(line):
+        nums = [int(x) for x in line.replace("-", ".").split(".") if x.isdigit()]
+        return (line in T.CHANNELS, [-n for n in nums], line)
+    return sorted(found, key=order)
+
+
+def _status(result, followed):
+    if not followed:
+        return Tag("Not followed", "muted")
+    if result is None:
+        return Tag("Not checked yet", "muted")
+    s = result["summary"]
+    if s["errors"] and not s["lines"]:
+        return Tag("PROBLEM", "bad")
+    if _has_new(result):
+        return Tag(f"NEW {_newest(result)}".strip(), "accent")
+    return Tag("Up to date", "muted")
+
+
+def rows(backend, checker, settings, kind):
+    """The rows of one kind, in its sections."""
+    out = []
+    for eid, e in sorted(backend.entries.items(), key=lambda x: x[1]["name"].lower()):
+        if e["kind"] != kind:
+            continue
+        follow = settings["follow"].get(eid)
+        result = checker.result(eid, follow) if follow else None
+        channels = [c for c in T.CHANNELS if c in e["channels"]]
+        chosen = set((follow or {}).get("channels") or [T.first_channel(e)])
+        editions = set((follow or {}).get("editions") or [T.main_edition(e)])
+        row = Row(eid, e["name"], e["section"], follow is not None,
+                  [(c, CHANNEL_NAMES.get(c, c), c in chosen) for c in channels],
+                  [(ed["id"], ed["name"], ed["id"] in editions) for ed in e["editions"]],
+                  next(ed["name"] for ed in e["editions"] if ed["id"] == T.main_edition(e)))
+        lines = (follow or {}).get("lines")
+        row.lines_all = lines is None
+        for ln in _known_lines(backend, eid, follow, result):
+            key = f"{eid}/{ln}"
+            keep = keep_value(settings["keep"][key]) if key in settings["keep"] else "default"
+            row.lines.append(Line(ln, lines is None or ln in lines, keep, ln in T.CHANNELS))
+        numbered = [l for l in row.lines if not l.rolling]
+        if not numbered:
+            row.lines_text = "Newest" if "stable" in chosen else ""
+        elif lines is None:
+            row.lines_text = "Every supported line"
+        else:
+            row.lines_text = ", ".join(lines) or "None"
+        if result is not None:
+            total = sum(f["size"] or 0 for l in result["summary"]["lines"] for f in l["files"])
+            row.size = human(total)
+        row.status = _status(result, follow is not None)
+        out.append(row)
+    sections = []
+    for section, sname in T.SECTIONS.items():
+        mine = [r for r in out if r.section == section]
+        if mine:
+            sections.append((sname, mine))
+    return sections
+
+
+def context(backend, checker, kind=""):
+    settings = backend.os_settings()
+    kinds = backend.kinds()
+    if kind not in dict(kinds):
+        kind = kinds[0][0] if kinds else "linux"
+    panels = [(k, name, rows(backend, checker, settings, k)) for k, name in kinds]
+    counts = {k: (sum(r.followed for _, rs in secs for r in rs), sum(len(rs) for _, rs in secs))
+              for k, _, secs in panels}
+    keep_default = settings.get("keep_default")
+    choices = list(KEEP_CHOICES)
+    if keep_value(keep_default) not in choices:            # a count chosen elsewhere (4...)
+        choices.insert(-1, keep_value(keep_default))
+    line_choices = [("default", f"Default ({keep_label(keep_default).lower()})")] + \
+        [(c, keep_label(c)) for c in KEEP_CHOICES]
+    return dict(kind=kind, panels=panels, counts=counts,
+                followed=sum(f for f, _ in counts.values()), total=len(backend.entries),
+                cpus=[(c, CPU_NAMES.get(c, c), c in settings["cpu"]) for c in T.CPU_TYPES],
+                keep_default=keep_value(keep_default),
+                keep_choices=[(c, keep_label(c)) for c in choices],
+                line_choices=line_choices, keep_ended=settings.get("keep_ended", True))
+
+
+class FormError(ValueError):
+    pass
+
+
+def save(backend, form):
+    """Read the Follow form back into settings.json. Returns the ids whose choices changed
+    (they're checked again). `form` is a starlette FormData (getlist for repeated fields)."""
+    settings = backend.os_settings()
+    before = {eid: dict(f) for eid, f in settings["follow"].items()}
+    cpu_before = list(settings["cpu"])
+    cpu = [c for c in T.CPU_TYPES if c in form.getlist("cpu")]
+    if not cpu:
+        raise FormError("Choose at least one CPU type.")
+    settings["cpu"] = cpu
+    kd = form.get("keep_default", "")
+    if kd == "all":
+        settings["keep_default"] = None
+    elif kd.isdigit():
+        settings["keep_default"] = int(kd)
+    settings["keep_ended"] = form.get("keep_ended") == "on"
+
+    ticked = set(form.getlist("follow"))
+    for eid, e in backend.entries.items():
+        if eid not in ticked:
+            settings["follow"].pop(eid, None)
+            continue
+        channels = [c for c in T.CHANNELS if c in e["channels"] and c in form.getlist(f"ch:{eid}")]
+        if not channels:
+            channels = [T.first_channel(e)]
+        known = {ed["id"] for ed in e["editions"]}
+        editions = [ed for ed in form.getlist(f"ed:{eid}") if ed in known]
+        if not editions:
+            editions = [T.main_edition(e)]
+        old = settings["follow"].get(eid) or {}
+        if form.get(f"lines:{eid}") == "some":
+            lines = [ln for ln in form.getlist(f"line:{eid}") if ln and len(ln) <= 40]
+        elif form.get(f"lines:{eid}") == "all":
+            lines = None
+        else:                                       # no lines on the form: as it was
+            lines = old.get("lines")
+        rec = {**old, "channels": channels, "editions": editions, "lines": lines}
+        if old and "editions" not in old and editions == [T.main_edition(e)]:
+            del rec["editions"]                     # an older record left at its default: unchanged
+        settings["follow"][eid] = rec
+
+    prefix = "keep:"
+    for name in form.keys():
+        if not name.startswith(prefix):
+            continue
+        key = name[len(prefix):]
+        eid = key.split("/", 1)[0]
+        if eid not in backend.entries or "/" not in key:
+            continue
+        value = form.get(name)
+        if value == "default":
+            settings["keep"].pop(key, None)
+        elif value == "all":
+            settings["keep"][key] = None
+        elif value.isdigit():
+            settings["keep"][key] = int(value)
+    T.save_settings(settings)
+    if cpu != cpu_before:                       # other files for every system
+        return list(settings["follow"])
+    return [eid for eid, f in settings["follow"].items() if before.get(eid) != f]
+
+
+def unfollow(backend, eid):
+    """Stop following one system (its files and keep counts stay)."""
+    settings = backend.os_settings()
+    if settings["follow"].pop(eid, None) is not None:
+        T.save_settings(settings)
