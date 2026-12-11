@@ -20,7 +20,8 @@ versions. A normal web page, on your phone too.
 ![The Catalogue: tabs for Linux, BSD, Tools and Appliances; the systems you follow on the left with Show all; Debian chosen, with its release lines, what's on disk and the checks of its files](docs/screenshots/catalogue.png)
 
 - **Follow** the systems you want: their channels (stable, testing, rolling), editions, release
-  lines and CPU types (x86-64, ARM64, RISC-V).
+  lines (or **Newest**, which moves on to each new release by itself) and CPU types (x86-64,
+  ARM64, RISC-V).
 - **See what's new** in the Catalogue: each release line with the newest version, what's on
   disk, how long it's supported, and the checksum and signature checks of its files.
 - **Update** one system or **Update all**, which says what it will download first. Downloads
@@ -38,7 +39,7 @@ and openssl for the signature checks.
 ## Screenshots
 
 **Follow**: one table per tab, with a column for each choice: follow, channels, editions,
-releases (tick the ones you want) and how many old versions to keep.
+releases (tick the ones you want, or Newest) and how many old versions to keep.
 
 ![The Follow page: the defaults (CPU types, keep releases past end of life), the Linux, BSD, Tools and Appliances tabs, then a table of systems with follow ticks, channel ticks, editions, releases, keep and size each run](docs/screenshots/follow.png)
 
@@ -117,7 +118,9 @@ docker run -d --name ostracker-web -p 8356:8356 \
 1. **Sign in.** After 5 wrong passwords an address has to wait a minute (then 15 minutes).
 2. **Follow** (top bar): tick the systems you want, choose their channels, editions and
    releases, the CPU types and how many old versions each system keeps, and **Save**. Only the
-   releases you tick are followed: a new release shows up as a box to tick.
+   releases you tick are followed: a new release shows up as a box to tick. Tick **Newest** to
+   follow the newest release instead: it moves on by itself once a new release has every
+   edition you follow, and the one it leaves keeps its files until you trim or delete them.
 3. In the **Catalogue**, each system's newest releases are checked in the background. **Update
    all** shows what it will download, then downloads it; **Downloads** shows the progress.
 4. **Settings**: switch the **daily schedule** on, and choose whether it trims old versions

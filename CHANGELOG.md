@@ -2,6 +2,17 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
+## Unreleased
+
+- Follow: a **Newest** box before each system's releases (issue #1). It follows the newest
+  release and moves on to the next one by itself, once the new one has every edition you
+  follow, on every CPU type the release you have offered them for. Beside it, after a check:
+  which release it follows, or what a newer one is still missing. Releases it moves past keep
+  their files (trim or delete them on the Files page), and releases you tick are followed as
+  before. On a row that followed every release, ticking Newest unticks the others once.
+- Built on OS Tracker 0.5.0, which adds Newest (`ostracker follow <id> --line newest` sets the
+  same thing).
+
 ## 0.1.0 (2026-12-11)
 
 - The first version: sign-in, the page's frame and its two themes (Catalogue

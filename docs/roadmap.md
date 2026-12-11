@@ -99,7 +99,9 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
   never followed by itself; a system not checked yet looks them up when Follow is ticked), a
   Keep menu (the system's count, which its new releases get too, or Per release) and size each run. Rows with unsaved changes are marked and
   named in the save bar (Undo / Save). CPU types stay under Defaults: OS Tracker has no
-  per-system CPU types or "newest line only"; both would be OS Tracker features first.
+  per-system CPU types; that would be an OS Tracker feature first. **Newest** (December 11,
+  2026, issue #1, OS Tracker 0.5.0): a box before the releases; ticking it on a row that
+  followed every release unticks the others once.
 - **Files** is **a page of its own** (decided when approving the mock-ups): every file in the
   collection in one list, grouped by system (folder, count, size, **Delete all**), each file
   with version, size, date downloaded, check and **Delete**; tags for older versions, rolling
@@ -130,6 +132,9 @@ identity provider. A light theme if someone asks for it.
       `--line` would match (an idea in its roadmap).
 
 ## Work, in order
+
+- [x] **0.2.0: Newest** (issue #1): the Newest box on the Follow page and what it follows beside
+      it, the one-time untick, the image built on OS Tracker 0.5.0.
 
 - [x] **0.1.0** (released December 11, 2026), in steps on `main`, each tested and committed on its own.
   - [x] **1. Skeleton:** FastAPI app, sign-in (sessions, remember me, lock-out, origin check,
