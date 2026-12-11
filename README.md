@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" width="160" alt="OS Tracker logo: the letters OS with a download arrow, above the word tracker">
+</p>
+
 # OS Tracker web
 
   DISCLAIMER: This tool was created with the assistance of AI. Specifically Claude Code.

@@ -85,5 +85,7 @@ run time.
   `:latest` and the GitHub release. The maintainer pushes the tag unless they ask otherwise.
 - Screenshots: `docs/screenshots` (README) and, the same files, `screenshots/ostracker-web` in
   decimus476/unraid-templates (`../unraid-templates`, the template `templates/ostracker-web.xml`).
+- Logo: `assets/logo.png`, the same file as in `../ostracker/assets`; the README and the Unraid
+  template use it. The page itself shows no logo.
 - Explain things plainly; the maintainer isn't a Python specialist. Test before reporting, say
   what was and wasn't tested, and give exact commands to run.
