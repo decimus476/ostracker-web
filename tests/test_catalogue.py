@@ -256,6 +256,10 @@ class PageTest(Case):
         self.assertIn("<h2>Fedora</h2>", text)
         self.assertLess(text.index("<h2>Debian</h2>"), text.index("<h2>Fedora</h2>"))
         self.assertNotIn('class="li on"', text)                   # no single system picked
+        # the same columns in each table, so they line up: Fedora's 43 has no end date, Debian's do
+        self.assertEqual(text.count('<th scope="col" class="c-date">Supported to</th>'), 2)
+        self.assertIn('<span class="none" title="None">-</span>', text)  # an empty field shows a dash
+        self.assertEqual(text.count('<th scope="col" class="c-date">Released</th>'), 2)
         self.assertNotIn("files · x86-64", text)                  # each system in one line, not its files
         self.assertIn('2 files on disk</span><span>Net install</span><span class="m ok">SHA256 OK · SIG OK</span>', text)
         self.assertIn('<span class="m warn">SHA256 OK · SIG NOT CHECKED</span>', text)       # Fedora's

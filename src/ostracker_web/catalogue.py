@@ -259,9 +259,11 @@ def context(backend, checker, prefs, downloads, kind="", eid="", channel="", lin
                                  all_href=_link(kind=kind, all=section)))
 
     many = [detail(backend, checker, settings, e, clock=clock, downloads=downloads) for e in shown]
+    released, end = any(d.show_released for d in many), any(d.show_end for d in many)
     for d in many:                                   # no line is picked when they're all shown
         for r in d.lines:
             r.selected = False
+        d.show_released, d.show_end = released, end  # the same columns in every table, to line up
     items, _ = whats_new(backend, checker, prefs, followed)
     checked = [r["checked"] for e in followed if (r := checker.result(e, followed[e]))]
     return dict(kind=kind, tabs=tab_rows, sections=sections, followed=bool(followed),

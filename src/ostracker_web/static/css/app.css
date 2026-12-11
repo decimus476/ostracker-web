@@ -276,6 +276,11 @@ tr.sys:has(input.follow:checked) > th { font-weight: 600; }
 .system { display: flex; flex-direction: column; gap: 16px; padding: 32px 0 40px; border-bottom: 1px solid var(--line); }
 .system:last-child { border-bottom: 0; }
 .system .title h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg); }
+/* Show all: every table has the same columns, at the same widths, so they line up */
+.many .lines { table-layout: fixed; }
+.many .lines .c-line { width: 11%; } .many .lines .c-latest { width: 17%; } .many .lines .c-date { width: 12%; }
+.many .lines .c-arch { width: 11%; } .many .lines .c-keep { width: 10%; } .many .lines .c-status { width: 10%; }
+.many .lines td, .many .lines th { overflow-wrap: anywhere; }
 .stored { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .welcome p { max-width: 70ch; }
 .markdown { max-width: 80ch; line-height: 1.6; }
@@ -326,3 +331,4 @@ tr.sys:has(input.follow:checked) > th { font-weight: 600; }
   footer.current progress { flex: 0 0 72px; }
   footer.current form, footer.current > .muted { display: none; }
 }
+.lines .none { color: var(--muted); }

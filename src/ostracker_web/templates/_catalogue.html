@@ -25,21 +25,22 @@
       <p class="muted">{% if d.checking %}Checking for the newest release…{% else %}Not checked yet.{% endif %}</p>
       {% endif %}
 {% endmacro %}
+{% macro dash(v) %}{% if v %}{{ v }}{% else %}<span class="none" title="None">-</span>{% endif %}{% endmacro %}
 {% macro system_lines(d) %}
       {% if d.lines %}
       <section>
         <h2>Release lines</h2>
         <div class="scroll">
         <table class="t lines">
-          <thead><tr><th scope="col">Line</th><th scope="col">Latest</th>{% if d.show_released %}<th scope="col">Released</th>{% endif %}{% if d.show_end %}<th scope="col">Supported to</th>{% endif %}<th scope="col">On disk</th><th scope="col">Archive</th><th scope="col">Keep</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col" class="c-line">Line</th><th scope="col" class="c-latest">Latest</th>{% if d.show_released %}<th scope="col" class="c-date">Released</th>{% endif %}{% if d.show_end %}<th scope="col" class="c-date">Supported to</th>{% endif %}<th scope="col" class="c-latest">On disk</th><th scope="col" class="c-arch">Archive</th><th scope="col" class="c-keep">Keep</th><th scope="col" class="c-status">Status</th></tr></thead>
           <tbody>
             {% for r in d.lines %}
             <tr{% if r.selected %} class="on"{% endif %}>
               <th scope="row"><a href="{{ r.href }}">{{ r.line }}</a></th>
-              <td class="m" data-label="Latest">{{ r.latest }}</td>{% if d.show_released %}<td class="m" data-label="Released">{{ r.released }}</td>{% endif %}{% if d.show_end %}<td class="m" data-label="Supported to">{{ r.end }}</td>{% endif %}
-              <td class="m" data-label="On disk">{{ r.on_disk }}</td><td class="m" data-label="Archive">{{ r.archive }}</td>
-              <td class="{{ r.keep_tone }}" data-label="Keep">{{ r.keep }}</td>
-              <td>{% if r.tag %}<span class="tag {{ r.tag.tone }}">{{ r.tag.text }}</span>{% endif %}</td>
+              <td class="m" data-label="Latest">{{ dash(r.latest) }}</td>{% if d.show_released %}<td class="m" data-label="Released">{{ dash(r.released) }}</td>{% endif %}{% if d.show_end %}<td class="m" data-label="Supported to">{{ dash(r.end) }}</td>{% endif %}
+              <td class="m" data-label="On disk">{{ dash(r.on_disk) }}</td><td class="m" data-label="Archive">{{ dash(r.archive) }}</td>
+              <td class="{{ r.keep_tone }}" data-label="Keep">{{ dash(r.keep) }}</td>
+              <td>{% if r.tag %}<span class="tag {{ r.tag.tone }}">{{ r.tag.text }}</span>{% else %}{{ dash("") }}{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>
