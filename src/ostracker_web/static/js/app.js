@@ -129,8 +129,23 @@
         follow.dispatchEvent(new Event("change", { bubbles: true }));
       }
     });
+    // Newest on a row that follows every release: its release boxes are unticked, once (ticking
+    // them back afterwards is left alone; Undo puts the row back, and the once with it)
+    form.addEventListener("change", function (e) {
+      var box = e.target;
+      if (!box.checked || !box.matches("[data-newest-box] input")) return;
+      var set = box.closest("[data-newest-clears]");
+      if (!set || set.hasAttribute("data-newest-done")) return;
+      set.setAttribute("data-newest-done", "");
+      set.querySelectorAll("input[type=checkbox]").forEach(function (b) {
+        if (b !== box) b.checked = false;
+      });
+    });
     form.addEventListener("change", update);
-    form.addEventListener("reset", function () { setTimeout(update, 0); });
+    form.addEventListener("reset", function () {
+      form.querySelectorAll("[data-newest-done]").forEach(function (s) { s.removeAttribute("data-newest-done"); });
+      setTimeout(update, 0);
+    });
 
     // a system not checked yet: its releases are looked up (a release check) when you press
     // Show releases, or tick Follow, so you can tick the ones you want before saving
