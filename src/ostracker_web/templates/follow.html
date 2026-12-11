@@ -1,10 +1,11 @@
 {% extends "_page.html" %}
+{% from "_follow_lines.html" import lines_cell %}
 {% block page %}
 <main class="wide follow">
   <div class="pagehead">
     <div class="title">
       <h1>Choose what to follow</h1>
-      <div class="small muted">Following {{ followed }} of {{ total }} systems. Each run downloads the newest release of every line you follow.</div>
+      <div class="small muted">Following {{ followed }} of {{ total }} systems. Each run downloads the newest version of every release you follow.</div>
     </div>
   </div>
   {% if saved %}<div class="banner ok" role="status">Saved. Release checks for what changed are running: the Catalogue shows them.</div>{% endif %}
@@ -17,14 +18,7 @@
         <legend>CPU types</legend>
         {% for c, name, on in cpus %}<label class="check"><input type="checkbox" name="cpu" value="{{ c }}"{% if on %} checked{% endif %}> {{ name }}</label>{% endfor %}
       </fieldset>
-      <label class="pair"><span class="muted">Old versions to keep</span>
-        <select name="keep_default">
-          {% for v, label in keep_choices %}<option value="{{ v }}"{% if v == keep_default %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" name="keep_ended"{% if keep_ended %} checked{% endif %}> Keep lines past end of life</label>
-      <span class="grow"></span>
-      <span class="small muted">A row's own Keep setting wins over these.</span>
+      <label class="check"><input type="checkbox" name="keep_ended"{% if keep_ended %} checked{% endif %}> Keep releases past end of life</label>
     </section>
     <div class="followbar">
       <nav class="kinds" aria-label="Tabs">
@@ -45,7 +39,7 @@
     {% for k, name, sections in panels %}{% set cols = columns[k] %}
     <div class="scroll" data-follow-panel="{{ k }}"{% if k != kind %} hidden{% endif %}>
     <table class="t follows">
-      <thead><tr><th scope="col">Follow</th><th scope="col">System</th>{% for c, cname in cols %}<th scope="col">{{ cname }}</th>{% endfor %}<th scope="col">Editions</th><th scope="col">Lines</th><th scope="col">Keep</th><th scope="col" class="num">Each run</th></tr></thead>
+      <thead><tr><th scope="col">Follow</th><th scope="col">System</th>{% for c, cname in cols %}<th scope="col">{{ cname }}</th>{% endfor %}<th scope="col">Editions</th><th scope="col">Releases</th><th scope="col">Keep</th><th scope="col" class="num">Each run</th></tr></thead>
       <tbody>
         {% for sname, rows in sections %}
         {% if sections|length > 1 %}<tr class="group"><th colspan="{{ cols|length + 6 }}" scope="colgroup">{{ sname }}</th></tr>{% endif %}
@@ -65,23 +59,13 @@
               </fieldset>
             </details>
           </td>
-          <td data-label="Lines">
-            {% if r.numbered %}
-            <select class="lines" name="lines:{{ r.eid }}" aria-label="Release lines of {{ r.name }}">
-              <option value="all"{% if r.lines_all %} selected{% endif %}>Every supported line ({{ r.numbered|length }})</option>
-              <option value="some"{% if not r.lines_all %} selected{% endif %}>Pick lines{% if not r.lines_all %}: {{ r.lines_text }}{% endif %}</option>
-            </select>
-            <fieldset class="pick wrap"><legend class="sr">Release lines of {{ r.name }} to follow</legend>
-              {% for l in r.numbered %}<label class="check"><input type="checkbox" name="line:{{ r.eid }}" value="{{ l.line }}"{% if l.followed %} checked{% endif %}> <span class="m">{{ l.line }}</span></label>{% endfor %}
-            </fieldset>
-            {% else %}<span class="no">{{ r.lines_text|lower }}</span>{% endif %}
-          </td>
+          {{ lines_cell(r) }}
           <td data-label="Keep">
-            {% if r.lines %}
             <select class="keeprow" name="keeprow:{{ r.eid }}" aria-label="Old versions {{ r.name }} keeps">
               {% for v, label in line_choices %}<option value="{{ v }}"{% if v == r.keep %} selected{% endif %}>{{ label }}</option>{% endfor %}
-              <option value="mixed"{% if r.keep == "mixed" %} selected{% endif %}>Per line</option>
+              {% if r.lines|length > 1 %}<option value="mixed"{% if r.keep == "mixed" %} selected{% endif %}>Per release</option>{% endif %}
             </select>
+            {% if r.lines|length > 1 %}
             <table class="mini perline">
               <tbody>
               {% for l in r.lines %}
@@ -92,7 +76,7 @@
               {% endfor %}
               </tbody>
             </table>
-            {% else %}<span class="no">default</span>{% endif %}
+            {% endif %}
           </td>
           <td class="m num" data-label="Each run">{{ r.size }}</td>
         </tr>

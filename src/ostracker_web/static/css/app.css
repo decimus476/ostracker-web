@@ -188,10 +188,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .follows details.eds .wrap { white-space: normal; max-width: 340px; }
 .stack { display: flex; flex-direction: column; gap: 4px; }
 .wrap { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.follows .pick { margin-top: 6px; white-space: normal; max-width: 260px; }
+.follows .rels { white-space: normal; max-width: 260px; }
 .follows .perline { margin-top: 6px; }
 /* a line list or per-line counts only when the row's menu asks for them */
-tr.sys:not(:has(select.lines option[value=some]:checked)) .pick { display: none; }
 tr.sys:not(:has(select.keeprow option[value=mixed]:checked)) .perline { display: none; }
 .mini { border-collapse: collapse; font-size: 12px; }
 .mini th, .mini td { padding: 3px 8px 3px 0; text-align: left; font-weight: 400; }

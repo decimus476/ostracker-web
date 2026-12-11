@@ -286,6 +286,14 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
         return page(request, "follow.html", title="Follow", active="/follow", saved=saved,
                     error="", **follow.context(backend, checker, kind[:20]))
 
+    @app.get("/follow/lines/{eid}")
+    def follow_lines(request: Request, eid: str):
+        """A row's Lines cell, after checking the system's releases (for one not checked yet)."""
+        if eid not in backend.entries:
+            return PlainTextResponse("No such system.", status_code=404)
+        checker.preview(eid)
+        return templates.TemplateResponse(request, "_follow_lines.html", {"r": follow.row(backend, checker, eid)})
+
     @app.post("/follow")
     async def save_follow(request: Request):
         form = await request.form()

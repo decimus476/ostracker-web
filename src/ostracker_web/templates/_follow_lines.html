@@ -1,0 +1,13 @@
+{#- The Follow page's Releases cell: in each row, and on its own after a look-up (/follow/lines/<id>) -#}
+{% macro lines_cell(r) %}
+          <td data-label="Releases">
+            {% if r.numbered %}
+            <input type="hidden" name="lines:{{ r.eid }}" value="some">
+            <fieldset class="rels wrap"><legend class="sr">Releases of {{ r.name }} to follow</legend>
+              {% for l in r.numbered %}<label class="check"><input type="checkbox" name="line:{{ r.eid }}" value="{{ l.line }}"{% if l.followed %} checked{% endif %}> <span class="m">{{ l.line }}</span></label>{% endfor %}
+            </fieldset>
+            {% elif r.lookup %}<button type="button" class="b small" data-lines-look="/follow/lines/{{ r.eid }}">Show releases</button>
+            {% else %}<span class="no">{{ r.lines_text|lower }}</span>{% endif %}
+          </td>
+{% endmacro %}
+{% if r is defined %}{{ lines_cell(r) }}{% endif %}

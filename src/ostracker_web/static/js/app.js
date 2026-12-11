@@ -118,8 +118,53 @@
       note.textContent = n ? n + (n === 1 ? " change" : " changes") + " not saved" : first;
       what.textContent = n ? names.join(", ") : "";
     }
+    // ticking anything in a row (a release, channel or edition) follows that system
+    form.addEventListener("change", function (e) {
+      var box = e.target;
+      if (box.type !== "checkbox" || !box.checked || box.matches("input.follow")) return;
+      var tr = box.closest("tr.sys");
+      var follow = tr && tr.querySelector("input.follow");
+      if (follow && !follow.checked) {
+        follow.checked = true;
+        follow.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
     form.addEventListener("change", update);
     form.addEventListener("reset", function () { setTimeout(update, 0); });
+
+    // a system not checked yet: its releases are looked up (a release check) when you press
+    // Show releases, or tick Follow, so you can tick the ones you want before saving
+    var save = form.querySelector("button[type=submit]");
+    var looking = 0;                 // Save waits: a new follow saved before its releases are
+    function busy(n) {               // known would follow every supported one
+      looking += n;
+      save.disabled = looking > 0;
+      save.textContent = looking > 0 ? "Looking up releases…" : "Save";
+    }
+    function lookUp(button) {
+      if (button.disabled) return;
+      var cell = button.closest("td");
+      button.disabled = true;
+      button.textContent = "Looking them up…";
+      busy(1);
+      fetch(button.getAttribute("data-lines-look"), { credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) { cell.outerHTML = html.trim(); busy(-1); update(); })
+        .catch(function () {
+          busy(-1);
+          button.disabled = false;
+          button.textContent = "Couldn't look them up: try again";
+        });
+    }
+    form.addEventListener("click", function (e) {
+      var button = e.target.closest("[data-lines-look]");
+      if (button) { e.preventDefault(); lookUp(button); }
+    });
+    form.addEventListener("change", function (e) {
+      if (!e.target.matches("input.follow") || !e.target.checked) return;
+      var button = e.target.closest("tr").querySelector("[data-lines-look]");
+      if (button) lookUp(button);
+    });
 
     // the filter and Show (followed / not followed), over every tab
     var filter = form.querySelector("[data-filter]");

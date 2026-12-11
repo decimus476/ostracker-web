@@ -24,11 +24,8 @@
       <h2 id="h-disk">Disk space</h2>
       {% if disk.total %}<progress max="100" value="{{ disk.parts[0] + disk.parts[1] }}" aria-label="The collection's share of the drive"></progress>{% endif %}
       <div class="m small muted wrap"><span>current {{ human(disk.current) or "0 B" }}</span><span>older {{ human(disk.older) or "0 B" }}</span>{% if disk.total %}<span>free {{ human(disk.free) }} of {{ human(disk.total) }}</span>{% endif %}</div>
-      <label class="pair">Old versions to keep per line
-        <select name="keep_default" form="settings-form">{% for v, label in keep_choices %}<option value="{{ v }}"{% if v == keep_default %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-      </label>
       <div class="row small muted">{% if trims %}Trim would free <span class="m">{{ human(trims.values()|sum) }}</span> <a class="b small" href="/files/trim">Trim now</a>{% else %}Nothing to trim.{% endif %}</div>
-      <p class="small muted">A line's own count, set on the <a href="/follow">Follow</a> page, comes first.</p>
+      <p class="small muted">How many old versions each system keeps is set on the <a href="/follow">Follow</a> page.</p>
     </section>
 
     <section class="card" aria-labelledby="h-sig">

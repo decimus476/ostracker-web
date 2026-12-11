@@ -173,7 +173,8 @@ def keep_text(settings, eid, line, ended=False, archived=False):
     keep_ended is on, else the default. "Not set" (amber) when nobody chose and old versions
     pile up: a settings file from before OS Tracker 0.3.0 has no default."""
     n = T.keep_count(settings, eid, line, ended)
-    chosen = f"{eid}/{line}" in settings["keep"] or settings.get("keep_default") is not None
+    chosen = (f"{eid}/{line}" in settings["keep"] or eid in settings["keep"]
+              or settings.get("keep_default") is not None)
     if n is None:
         if ended and settings.get("keep_ended", True) and f"{eid}/{line}" not in settings["keep"]:
             return "Kept (ended)", ""

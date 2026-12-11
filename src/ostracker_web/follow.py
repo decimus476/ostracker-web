@@ -6,12 +6,15 @@
     settings["keep_default"]   old versions a line keeps without a count of its own (None = all)
     settings["keep_ended"]     a line past its end of life keeps its last release
     settings["follow"][id]     {"channels": [...], "editions": [...], "lines": None | [...]}
-    settings["keep"]["id/line"]  a line's own keep count (None = every old version)
+    settings["keep"]["id"]       a system's keep count (None = every old version), new releases too
+    settings["keep"]["id/line"]  a release line's own count (the row's "Per release")
 
 The page is one form for every system of every tab (Linux, BSD, Tools, Appliances), a table
 with a column for each choice; `save` reads it back. A system whose follow box isn't ticked is
-unfollowed (its files stay, and so do its keep counts). A row's Keep menu sets the count of every
-one of its release lines at once; "Per line" leaves them to the selects under it.
+unfollowed (its files stay, and so do its keep counts). Releases are tick boxes, and only the
+ticked ones are followed (a new release isn't followed until you tick it). A row's Keep menu is
+the system's count (keep_default, which the page doesn't show, only fills it in at first);
+"Per release" leaves each release line to the select under it.
 """
 
 from __future__ import annotations
@@ -29,11 +32,18 @@ KEEP_CHOICES = ["0", "1", "2", "3", "5", "10", "all"]
 
 
 def keep_label(n) -> str:
-    """For the keep selects: "None (newest only)", "1 per line", "Every one"."""
+    """For the keep selects: "None (newest only)", "1 old version", "Every old version"."""
     if n in (None, "all"):
-        return "Every one"
+        return "Every old version"
     n = int(n)
-    return "None (newest only)" if n == 0 else f"{n} per line"
+    return "None (newest only)" if n == 0 else f"{n} old version{'' if n == 1 else 's'}"
+
+
+def _count(value):
+    """A keep select's value as a count for settings.json: None (all), a number, or False."""
+    if value == "all":
+        return None
+    return int(value) if value.isdigit() else False
 
 
 def keep_value(n) -> str:
@@ -44,7 +54,7 @@ def keep_value(n) -> str:
 class Line:
     line: str
     followed: bool                 # ticked when choosing lines
-    keep: str                      # "default", "all" or a number
+    keep: str                      # "all" or a number: its own count, else the system's
     rolling: bool = False          # a channel's own line (rolling, testing): always followed
 
 
@@ -63,7 +73,9 @@ class Row:
     size: str = ""
     status: Tag = None
     cells: list = field(default_factory=list)       # [(channel, name, offered, ticked)], one per column
-    keep: str = "default"          # the Keep menu: "default", "all", a number, or MIXED
+    keep: str = "0"                # the Keep menu: "all", a number, or MIXED
+    lookup: bool = False           # its release lines aren't known yet: the page can look them up
+    choose: bool = True            # releases are tick boxes (only with end-of-life dates, see rows())
 
     @property
     def chips(self):
@@ -72,7 +84,8 @@ class Row:
 
     @property
     def numbered(self):
-        return [l for l in self.lines if not l.rolling]
+        """The release tick boxes."""
+        return [l for l in self.lines if not l.rolling] if self.choose else []
 
     @property
     def shown(self):
@@ -96,6 +109,7 @@ def _known_lines(backend, eid, follow, result):
         found.add(l["line"])
     for w in (result or {}).get("summary", {}).get("waiting", []):
         found.add(w["line"])
+    found |= set((result or {}).get("available") or [])      # every supported release, ticked or not
     found |= set(backend.on_disk(eid))
     found |= set((follow or {}).get("lines") or [])
 
@@ -132,7 +146,9 @@ def rows(backend, checker, settings, tab):
         if tab_of(e) != tab:
             continue
         follow = settings["follow"].get(eid)
-        result = checker.result(eid, follow) if follow else None
+        # a system not followed shows its last check whatever it was made for (a look-up made
+        # for its lines before following it, or the choices it was followed with before)
+        result = checker.result(eid, follow) if follow else checker.result(eid)
         channels = [c for c in T.CHANNELS if c in e["channels"]]
         chosen = set((follow or {}).get("channels") or [T.first_channel(e)])
         editions = set((follow or {}).get("editions") or [T.main_edition(e)])
@@ -142,20 +158,27 @@ def rows(backend, checker, settings, tab):
                   next(ed["name"] for ed in e["editions"] if ed["id"] == T.main_edition(e)))
         lines = (follow or {}).get("lines")
         row.lines_all = lines is None
+        # Tick boxes only with end-of-life dates (Ubuntu 24.04, Debian 13): without them a
+        # "release line" is often just the version (Tails 7.3), and ticking it would stop the
+        # system at that version. Those follow their newest release (as OS Tracker's follow does).
+        row.choose = bool(e.get("eol")) and "stable" in e["channels"]
+        own = keep_value(settings["keep"][eid] if eid in settings["keep"] else settings.get("keep_default"))
         for ln in _known_lines(backend, eid, follow, result):
             key = f"{eid}/{ln}"
-            keep = keep_value(settings["keep"][key]) if key in settings["keep"] else "default"
+            keep = keep_value(settings["keep"][key]) if key in settings["keep"] else own
             row.lines.append(Line(ln, lines is None or ln in lines, keep, ln in T.CHANNELS))
         keeps = {l.keep for l in row.lines}
-        row.keep = keeps.pop() if len(keeps) == 1 else (MIXED if keeps else "default")
+        row.keep = keeps.pop() if len(keeps) == 1 else (MIXED if keeps else own)
         row.cells = [(c, name, c in e["channels"], c in chosen) for c, name in cols]
         numbered = row.numbered
-        if not numbered:
+        # with end-of-life dates OS Tracker follows every supported line, which only a check knows
+        row.lookup = not numbered and result is None and "stable" in chosen and bool(e.get("eol"))
+        if row.lookup:
+            row.lines_text = "Not looked up yet"
+        elif not numbered:
             row.lines_text = "Newest" if "stable" in chosen else "Rolling"
-        elif lines is None:
-            row.lines_text = "Every supported line"
         else:
-            row.lines_text = ", ".join(lines) or "None"
+            row.lines_text = ", ".join(l.line for l in numbered if l.followed) or "None"
         if result is not None:
             total = sum(f["size"] or 0 for l in result["summary"]["lines"] for f in l["files"])
             row.size = human(total)
@@ -169,6 +192,15 @@ def rows(backend, checker, settings, tab):
     return sections
 
 
+def row(backend, checker, eid):
+    """One system's row (the Follow page's Lines cell after a look-up), or None."""
+    e = backend.entries.get(eid)
+    if e is None:
+        return None
+    settings = backend.os_settings()
+    return next(r for _, rs in rows(backend, checker, settings, tab_of(e)) for r in rs if r.eid == eid)
+
+
 def context(backend, checker, kind=""):
     """`kind` is the tab shown first (backend.tabs())."""
     settings = backend.os_settings()
@@ -179,18 +211,16 @@ def context(backend, checker, kind=""):
     cols = {k: columns(backend, k) for k, _ in tabs}
     counts = {k: (sum(r.followed for _, rs in secs for r in rs), sum(len(rs) for _, rs in secs))
               for k, _, secs in panels}
-    keep_default = settings.get("keep_default")
     choices = list(KEEP_CHOICES)
-    if keep_value(keep_default) not in choices:            # a count chosen elsewhere (4...)
-        choices.insert(-1, keep_value(keep_default))
-    line_choices = [("default", f"Default ({keep_label(keep_default).lower()})")] + \
-        [(c, keep_label(c)) for c in KEEP_CHOICES]
+    chosen = {r.keep for _, _, secs in panels for _, rs in secs for r in rs} | \
+        {l.keep for _, _, secs in panels for _, rs in secs for r in rs for l in r.lines}
+    for c in sorted(chosen - set(choices) - {MIXED}, key=int):     # a count chosen elsewhere (4...)
+        choices.insert(-1, c)
     return dict(kind=kind, panels=panels, counts=counts, columns=cols,
                 followed=sum(f for f, _ in counts.values()), total=len(backend.entries),
                 cpus=[(c, CPU_NAMES.get(c, c), c in settings["cpu"]) for c in T.CPU_TYPES],
-                keep_default=keep_value(keep_default),
-                keep_choices=[(c, keep_label(c)) for c in choices],
-                line_choices=line_choices, keep_ended=settings.get("keep_ended", True))
+                line_choices=[(c, keep_label(c)) for c in choices],
+                keep_ended=settings.get("keep_ended", True))
 
 
 class FormError(ValueError):
@@ -227,35 +257,43 @@ def save(backend, form):
         if not editions:
             editions = [T.main_edition(e)]
         old = settings["follow"].get(eid) or {}
-        if form.get(f"lines:{eid}") == "some":
+        if form.get(f"lines:{eid}") == "some":      # the row's release tick boxes
             lines = [ln for ln in form.getlist(f"line:{eid}") if ln and len(ln) <= 40]
+            if not lines and channels == ["stable"]:
+                raise FormError(f"Tick at least one release of {e['name']}, or stop following it.")
         elif form.get(f"lines:{eid}") == "all":
             lines = None
-        else:                                       # no lines on the form: as it was
+        else:                                       # no releases on the form: as it was
             lines = old.get("lines")
         rec = {**old, "channels": channels, "editions": editions, "lines": lines}
         if old and "editions" not in old and editions == [T.main_edition(e)]:
             del rec["editions"]                     # an older record left at its default: unchanged
         settings["follow"][eid] = rec
 
+    # Keep: a row's menu is the system's count, and its release lines' own counts go (a system
+    # not followed is only written when its menu changed); "Per release" sets each line's own
+    for eid in backend.entries:
+        row = form.get(f"keeprow:{eid}")
+        if row is None or row == MIXED:
+            continue
+        n = _count(row)
+        was = settings["keep"][eid] if eid in settings["keep"] else settings.get("keep_default")
+        if n is False or (eid not in ticked and n == was):
+            continue
+        settings["keep"][eid] = n
+        for key in [k for k in settings["keep"] if k.startswith(eid + "/")]:
+            del settings["keep"][key]
     prefix = "keep:"
     for name in form.keys():
         if not name.startswith(prefix):
             continue
         key = name[len(prefix):]
         eid = key.split("/", 1)[0]
-        if eid not in backend.entries or "/" not in key:
+        if eid not in backend.entries or "/" not in key or form.get(f"keeprow:{eid}", MIXED) != MIXED:
             continue
-        value = form.get(name)
-        row = form.get(f"keeprow:{eid}", MIXED)       # the row's menu, for every one of its lines
-        if row != MIXED:
-            value = row
-        if value == "default":
-            settings["keep"].pop(key, None)
-        elif value == "all":
-            settings["keep"][key] = None
-        elif value.isdigit():
-            settings["keep"][key] = int(value)
+        n = _count(form.get(name))
+        if n is not False:
+            settings["keep"][key] = n
     T.save_settings(settings)
     if cpu != cpu_before:                       # other files for every system
         return list(settings["follow"])

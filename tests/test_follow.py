@@ -45,7 +45,12 @@ class FollowTest(Case):
         self.assertIn('checked disabled aria-label="Stable: the only channel of Fedora"', text)
         self.assertIn('<input type="hidden" name="ch:fedora" value="stable">', text)
         self.assertIn('<span class="chip">Net install</span> <span class="edit">+1</span>', text)
-        self.assertIn('<option value="all" selected>Every supported line (2)</option>', text)
+        self.assertIn('<th scope="col">Releases</th>', text)
+        self.assertIn('<input type="hidden" name="lines:debian" value="some">', text)    # tick boxes
+        self.assertNotIn("Pick lines", text)
+        self.assertIn("Keep releases past end of life", text)
+        self.assertNotIn('name="keep_default"', text)                 # no default: each system's own
+        self.assertIn('name="keeprow:fedora"', text)                  # not followed: a count too
         self.assertIn('name="line:debian" value="13" checked', text)
         self.assertIn('name="keeprow:debian"', text)
         self.assertIn('name="keep:debian/13"', text)
@@ -57,16 +62,49 @@ class FollowTest(Case):
         self.assertIn('data-follow-tab="tools" aria-current="true"', tools)
         self.assertIn('value="memtest"', tools)
 
-    def test_a_row_keep_sets_every_line(self):
-        self.save(**{"keeprow:debian": "2", "keep:debian/13": "default", "keep:debian/12": "5"})
-        self.assertEqual(T.load_settings()["keep"], {"debian/13": 2, "debian/12": 2})
+    def test_lines_looked_up_before_following(self):
+        # Fedora isn't followed, so it hasn't been checked: its lines aren't known yet, and with
+        # end-of-life dates following it means every supported line (not just the newest)
+        self.source.publish("fedora", "13.1", "13")
+        self.source.publish("fedora", "12.4", "12")
         text = self.client.get("/follow").text
-        self.assertIn('<option value="2" selected>2 per line</option>', text)
-        self.save(**{"keeprow:debian": "mixed", "keep:debian/13": "1", "keep:debian/12": "2"})
-        self.assertEqual(T.load_settings()["keep"], {"debian/13": 1, "debian/12": 2})
-        self.assertIn('<option value="mixed" selected>Per line</option>', self.client.get("/follow").text)
-        self.save(**{"keeprow:debian": "default", "keep:debian/13": "1", "keep:debian/12": "2"})
-        self.assertEqual(T.load_settings()["keep"], {})
+        self.assertIn('data-lines-look="/follow/lines/fedora">Show releases</button>', text)
+        cell = self.client.get("/follow/lines/fedora").text
+        self.assertTrue(cell.strip().startswith('<td data-label="Releases">'))
+        self.assertIn('<input type="hidden" name="lines:fedora" value="some">', cell)
+        self.assertIn('name="line:fedora" value="13" checked', cell)
+        self.assertIn('name="line:fedora" value="12" checked', cell)
+        self.assertNotIn("fedora", T.load_settings()["follow"])        # looking doesn't follow it
+        self.assertIn('name="line:fedora" value="12"', self.client.get("/follow").text)   # kept
+        self.assertEqual(self.client.get("/follow/lines/nope").status_code, 404)
+        self.save(follow=["debian", "fedora"], **{"lines:fedora": "some", "line:fedora": ["13"]})
+        self.assertEqual(T.load_settings()["follow"]["fedora"]["lines"], ["13"])
+
+    def test_a_row_keep_is_the_systems(self):
+        s = T.load_settings()
+        s["keep"]["debian/13"] = 5                                    # a line's own, from before
+        T.save_settings(s)
+        self.save(**{"keeprow:debian": "2", "keep:debian/13": "5", "keep:debian/12": "0"})
+        self.assertEqual(T.load_settings()["keep"], {"debian": 2})   # new releases get it too
+        text = self.client.get("/follow").text
+        self.assertIn('<option value="2" selected>2 old versions</option>', text)
+        self.save(**{"keeprow:debian": "mixed", "keep:debian/13": "1", "keep:debian/12": "all"})
+        self.assertEqual(T.load_settings()["keep"], {"debian": 2, "debian/13": 1, "debian/12": None})
+        self.assertIn('<option value="mixed" selected>Per release</option>', self.client.get("/follow").text)
+        self.save(**{"keeprow:debian": "0", "keep:debian/13": "1", "keep:debian/12": "all"})
+        self.assertEqual(T.load_settings()["keep"], {"debian": 0})
+
+    def test_only_ticked_releases(self):
+        # tick boxes follow exactly what's ticked; the others are still offered after a check
+        self.save(**{"lines:debian": "some", "line:debian": ["13"]})
+        self.assertEqual(T.load_settings()["follow"]["debian"]["lines"], ["13"])
+        self.app_.state.checker.wait()
+        text = self.client.get("/follow").text
+        self.assertIn('name="line:debian" value="13" checked', text)
+        self.assertIn('name="line:debian" value="12">', text)         # offered, not ticked
+        r = self.save(**{"lines:debian": "some", "line:debian": [], "ch:debian": ["stable"]})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Tick at least one release of Debian", r.text)
 
     def test_save(self):
         r = self.save(**{"follow": ["debian", "fedora"], "ed:fedora": ["netinst", "dvd"],
@@ -106,11 +144,23 @@ class FollowTest(Case):
         self.assertEqual(self.save().status_code, 303)
         self.assertNotIn("editions", T.load_settings()["follow"]["debian"])
 
-    def test_keep_back_to_default(self):
-        self.save(**{"keep:debian/13": "1"})
-        self.assertEqual(T.load_settings()["keep"], {"debian/13": 1})
-        self.save(**{"keep:debian/13": "default", "keep:nothere/1": "3"})
+    def test_no_tick_boxes_without_end_of_life_dates(self):
+        # without dates a release line can be just the version: ticking it would stop there
+        entries = dict(self.app_.state.backend.entries)
+        entries["debian"] = {k: v for k, v in entries["debian"].items() if k != "eol"}
+        self.app_.state.backend.entries = entries
+        text = self.client.get("/follow").text
+        self.assertNotIn('name="line:debian"', text)
+        self.assertNotIn('name="lines:debian"', text)
+        self.save()
+        self.assertIsNone(T.load_settings()["follow"]["debian"]["lines"])
+
+    def test_keep_of_a_system_not_followed(self):
+        # written only when its menu changed (it shows what it keeps now)
+        self.save(**{"keeprow:fedora": "0", "keep:nothere/1": "3", "keeprow:nothere": "3"})
         self.assertEqual(T.load_settings()["keep"], {})
+        self.save(**{"keeprow:fedora": "3"})
+        self.assertEqual(T.load_settings()["keep"], {"fedora": 3})
 
     def test_keep_ended_off(self):
         self.save(keep_ended="")
@@ -150,7 +200,8 @@ class LabelTest(unittest.TestCase):
     def test_keep_labels(self):
         from ostracker_web.follow import keep_label
         self.assertEqual([keep_label(x) for x in (None, "all", 0, "0", 3)],
-                         ["Every one", "Every one", "None (newest only)", "None (newest only)", "3 per line"])
+                         ["Every old version", "Every old version", "None (newest only)",
+                          "None (newest only)", "3 old versions"])
 
 
 if __name__ == "__main__":

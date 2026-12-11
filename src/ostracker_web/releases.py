@@ -12,6 +12,7 @@ A result older than FRESH seconds is checked again when the Catalogue is shown.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import threading
@@ -90,10 +91,16 @@ class Checker:
         with self.lock:
             return bool(self.running) if eid is None else eid in self.running
 
-    def record(self, eid, follow, result):
-        """Keep a check's result (a download's plan counts as one: it looked at the sources)."""
+    def record(self, eid, follow, result, available=None):
+        """Keep a check's result (a download's plan counts as one: it looked at the sources).
+        `available`: every supported release line, followed or not (for the Follow page's tick
+        boxes); kept from the last check that found them when not given."""
         with self.lock:
-            self.results[eid] = {"checked": self.clock(), "follow": follow, "summary": result}
+            old = self.results.get(eid) or {}
+            if available is None and follow.get("lines") is None:
+                available = [l["line"] for l in result["lines"]] or None
+            self.results[eid] = {"checked": self.clock(), "follow": follow, "summary": result,
+                                 "available": available if available is not None else old.get("available")}
             self.version += 1
         self._save()
 
@@ -113,6 +120,38 @@ class Checker:
         with self.lock:
             self.running.add(eid)
         self._check(eid)
+        return self.result(eid)
+
+    def _available(self, eid, entry, settings, follow):
+        """Every supported release line of a system that follows some of them only (a second
+        look at the sources, as if it followed them all), or None."""
+        if follow.get("lines") is None:
+            return None
+        every = copy.deepcopy(settings)
+        every["follow"][eid] = {**follow, "lines": None}
+        try:
+            p = T.plan(eid, entry, every, self.backend.root, today=date.fromtimestamp(self.clock()))
+        except Exception:
+            return None
+        return [r.line for r, _ in p.releases if r.channel == "stable"] or None
+
+    def preview(self, eid):
+        """Check a system as it would be followed now (its own choices, or the defaults for one
+        not followed yet), and wait: the Follow page asks, to list its release lines before you
+        save. Returns its result, or None for a system that isn't in the list."""
+        entry = self.backend.entries.get(eid)
+        if entry is None:
+            return None
+        settings = self.backend.os_settings()
+        follow = settings["follow"].get(eid) or {"channels": [T.first_channel(entry)],
+                                                 "editions": [T.main_edition(entry)], "lines": None}
+        settings["follow"][eid] = follow
+        try:
+            p = T.plan(eid, entry, settings, self.backend.root, today=date.fromtimestamp(self.clock()))
+            result = summary(p, entry)
+        except Exception as e:
+            result = {"lines": [], "waiting": [], "ended": [], "errors": [["all", f"{type(e).__name__}: {e}"]]}
+        self.record(eid, follow, result)
         return self.result(eid)
 
     def check_stale(self, eids=None):
@@ -147,7 +186,7 @@ class Checker:
                 result = summary(p, entry)
             except Exception as e:           # plan() reports the sources' problems itself
                 result = {"lines": [], "waiting": [], "ended": [], "errors": [["all", f"{type(e).__name__}: {e}"]]}
-            self.record(eid, follow, result)
+            self.record(eid, follow, result, self._available(eid, entry, settings, follow))
         finally:
             with self.lock:
                 self.running.discard(eid)

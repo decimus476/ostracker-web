@@ -24,7 +24,6 @@ from ostracker import __version__ as OSTRACKER_VERSION
 from ostracker import tracker as T
 
 from . import __version__, filespage, schedule
-from .follow import KEEP_CHOICES, keep_label, keep_value
 from .prefs import THEMES
 
 REPO = "https://github.com/decimus476/ostracker-web"
@@ -36,13 +35,7 @@ class FormError(ValueError):
 
 
 def context(backend, prefs, sched):
-    settings = backend.os_settings()
-    keep_default = settings.get("keep_default")
-    keep = list(KEEP_CHOICES)
-    if keep_value(keep_default) not in keep:
-        keep.insert(-1, keep_value(keep_default))
-    return dict(schedule=sched.settings(), theme=prefs.theme(), themes=THEMES,
-                keep_default=keep_value(keep_default), keep_choices=[(c, keep_label(c)) for c in keep])
+    return dict(schedule=sched.settings(), theme=prefs.theme(), themes=THEMES)
 
 
 def save(backend, prefs, form):
@@ -54,15 +47,9 @@ def save(backend, prefs, form):
     theme = form.get("theme", "")
     if theme not in dict(THEMES):
         raise FormError("Choose a theme.")
-    kd = str(form.get("keep_default", ""))
-    if kd != "all" and not kd.isdigit():
-        raise FormError("Choose how many old versions to keep.")
     new = {"on": form.get("schedule_on") == "on", "time": when, "trim": form.get("trim") == "on"}
     old = schedule.choices(prefs.read())
-    prefs.save(schedule=new, theme=theme)
-    settings = backend.os_settings()
-    settings["keep_default"] = None if kd == "all" else int(kd)
-    T.save_settings(settings)
+    prefs.save(schedule=new, theme=theme)        # keep counts are each system's, on the Follow page
     return new != old
 
 

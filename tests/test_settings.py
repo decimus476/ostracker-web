@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Settings page (build step 6): the save bar (schedule, keep count, theme), the schedule
+"""The Settings page (build step 6): the save bar (schedule, theme), the schedule
 itself (when a run is due, what it does), the GitHub token, a kind's folder. Offline: OS
 Tracker's real plan() and run() with the fake download of test_downloads."""
 
@@ -22,7 +22,7 @@ def utc(*args):
 
 
 def form(**extra):
-    data = {"time": "04:00", "theme": "catalogue-dark", "keep_default": "0"}
+    data = {"time": "04:00", "theme": "catalogue-dark"}
     data.update(extra)
     return data
 
@@ -52,7 +52,7 @@ class PageTest(SettingsCase):
                   "Account", "About"):
             self.assertIn(f">{h}</h2>", text)
         self.assertIn("No runs scheduled.", text)
-        self.assertIn('<option value="0" selected>None (newest only)</option>', text)   # a new setup
+        self.assertNotIn('name="keep_default"', text)        # keep counts are each system's (Follow)
         self.assertIn('value="catalogue-dark" form="settings-form" checked', text)
         for name in ("sqv", "gpg", "signify", "openssl"):
             self.assertIn(f'<th scope="row" class="m raw">{name}</th>', text)
@@ -64,11 +64,11 @@ class PageTest(SettingsCase):
 
 class SaveTest(SettingsCase):
     def test_save(self):
-        r = self.save(schedule_on="on", time="05:30", trim="on", theme="terminal", keep_default="2")
+        r = self.save(schedule_on="on", time="05:30", trim="on", theme="terminal")
         self.assertEqual((r.status_code, r.headers["location"]), (303, "/settings?saved=settings"))
         self.assertEqual(self.webui()["schedule"], {"on": True, "time": "05:30", "trim": True})
         self.assertEqual(self.webui()["theme"], "terminal")
-        self.assertEqual(T.load_settings()["keep_default"], 2)
+        self.assertEqual(T.load_settings()["keep_default"], 0)        # left as it was
         self.assertIn("armed", self.app_.state.schedule.state())
         self.assertIn("Schedule: every day at 05:30, then trim old versions",
                       " ".join(l.text for l in self.app_.state.activity.last()))
@@ -76,11 +76,9 @@ class SaveTest(SettingsCase):
         self.assertIn("Saved.", text)
         self.assertIn("Next run:", text)
         self.assertIn('class="theme-terminal"', text)
-        self.save(keep_default="all")
-        self.assertIsNone(T.load_settings()["keep_default"])
 
     def test_refused(self):
-        for bad in ({"time": "25:00"}, {"time": ""}, {"theme": "light"}, {"keep_default": "many"}):
+        for bad in ({"time": "25:00"}, {"time": ""}, {"theme": "light"}):
             r = self.save(**bad)
             self.assertEqual(r.status_code, 400, bad)
             self.assertIn("Nothing was saved", r.text)

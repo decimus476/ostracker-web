@@ -22,7 +22,7 @@ versions. A normal web page, on your phone too.
 - **Update** one system or **Update all**, which says what it will download first. Downloads
   show their progress live and can be paused, resumed or cancelled.
 - **Old versions** move to an `_archive` folder beside each release line. Keep as many as you
-  like, for everything or per line; lines past their end of life keep their last files.
+  like, for each system or per release; releases past their end of life keep their last files.
 - **Files**: everything in the collection, with **Verify all** (every file against the checksum
   recorded when it was downloaded), **Trim now** and **Delete**.
 - **A daily schedule** checks and updates everything you follow, without cron.
@@ -34,9 +34,9 @@ and openssl for the signature checks.
 ## Screenshots
 
 **Follow**: one table per tab, with a column for each choice: follow, channels, editions,
-release lines and how many old versions to keep.
+releases (tick the ones you want) and how many old versions to keep.
 
-![The Follow page: the defaults (CPU types, old versions to keep), the Linux, BSD, Tools and Appliances tabs, then a table of systems with follow ticks, channel ticks, editions, lines, keep and size each run](docs/screenshots/follow.png)
+![The Follow page: the defaults (CPU types, keep releases past end of life), the Linux, BSD, Tools and Appliances tabs, then a table of systems with follow ticks, channel ticks, editions, releases, keep and size each run](docs/screenshots/follow.png)
 
 **Files**: the whole collection, grouped by system, with Verify all, Trim now and Delete.
 
@@ -111,9 +111,9 @@ docker run -d --name ostracker-web -p 8356:8356 \
 ## The first time
 
 1. **Sign in.** After 5 wrong passwords an address has to wait a minute (then 15 minutes).
-2. **Follow** (top bar): tick the systems you want, choose their channels and editions, the CPU
-   types and how many old versions to keep, and **Save**. A new setup keeps no old versions
-   until you choose a number.
+2. **Follow** (top bar): tick the systems you want, choose their channels, editions and
+   releases, the CPU types and how many old versions each system keeps, and **Save**. Only the
+   releases you tick are followed: a new release shows up as a box to tick.
 3. In the **Catalogue**, each system's newest releases are checked in the background. **Update
    all** shows what it will download, then downloads it; **Downloads** shows the progress.
 4. **Settings**: switch the **daily schedule** on, and choose whether it trims old versions

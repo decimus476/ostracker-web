@@ -12,8 +12,8 @@ and signatures, and keeps an archive of old versions, like OS Tracker's command 
 collects the files; it installs nothing.
 
 - **Its own project:** this repository, its own version numbers (from 0.1.0), issues and
-  releases. License GPL-3.0-or-later, like OS Tracker. It is OS Tracker's 0.4.0 milestone (OS
-  Tracker's roadmap: "Web app").
+  releases. License GPL-3.0-or-later, like OS Tracker. It is OS Tracker's 0.5.0 milestone (OS
+  Tracker's roadmap: "Web app"; 0.4.0 until OS Tracker 0.4.0 brought settings it needed).
 - **Built on OS Tracker's image:** `FROM ghcr.io/decimus476/ostracker:<version>`, pinned. The
   backend (the fetchers, `process.plan` / `run`, the checksum and signature checks, `verify`,
   `trim`, `delete`, the list of systems) comes from that image and is used as it is. Dependabot
@@ -90,12 +90,14 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
   download along the bottom. On phones the list and the system are separate screens, and tables
   become stacked rows.
 - **Follow** (the "Ledger" layout since December 11, 2026): a **Defaults** strip (CPU types,
-  old versions to keep, keep lines past their end of life), the tabs with "followed / all", a
+  keep releases past their end of life; no default keep count since December 11: each system
+  has its own, OS Tracker's per-system count), the tabs with "followed / all", a
   filter and Show (everything / followed / not followed), then one table per tab with a column
   for each choice: follow tick, system (with NEW / PROBLEM tags), a tick column per channel the
   tab's systems have ("none" where a system hasn't it), editions as chips (a click lists them
-  all), a Lines menu (every supported line, or Pick lines), a Keep menu (one count for all of
-  the system's lines, or Per line) and size each run. Rows with unsaved changes are marked and
+  all), Releases as tick boxes (only the ticked ones are followed; a new release is a new box,
+  never followed by itself; a system not checked yet looks them up when Follow is ticked), a
+  Keep menu (the system's count, which its new releases get too, or Per release) and size each run. Rows with unsaved changes are marked and
   named in the save bar (Undo / Save). CPU types stay under Defaults: OS Tracker has no
   per-system CPU types or "newest line only"; both would be OS Tracker features first.
 - **Files** is **a page of its own** (decided when approving the mock-ups): every file in the
@@ -107,7 +109,7 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
 - **Downloads:** the queue with progress, Pause / Resume / Cancel per file and for all, and the
   activity log (also kept in `ostracker.log` in the collection).
 - **Settings:** cards of equal height in each row: Schedule (time, trim after each run, Run
-  now), Disk space (current / older / free, default keep count, Trim now), Signature checks
+  now), Disk space (current / older / free, Trim now), Signature checks
   (which checkers the image has), Folders (each kind's folder), GitHub token, Appearance,
   Account (who is signed in; the password is the container's), About (versions, release notes).
 - **Sign in:** a small card: user name, password, Remember me; a line saying where the user
@@ -149,6 +151,11 @@ identity provider. A light theme if someone asks for it.
         setup) and whether a line past its end of life keeps its last files (`keep_ended`),
         both set here under "For everything". The Catalogue's Keep column reads them through
         OS Tracker's `keep_count`.
+        December 11: each system's own keep count (`keep["ubuntu"]`, its new release lines
+        get it too) replaced the default on this page and on Settings, and releases became
+        tick boxes followed only when ticked. The per-system count and `follow`'s release
+        choices are OS Tracker 0.4.0's: **the Dockerfile has to move to `ostracker:0.4.0`**
+        before this ships (with 0.3.0 the count is saved but its lines keep the default).
   - [x] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,
         `trim`, `delete`). Verify all runs in the background (its progress live, the last
         result kept in `/config/web/verify.json`); Trim now and Delete ask first, and wait
@@ -163,7 +170,7 @@ identity provider. A light theme if someone asks for it.
         appearance, account, about. The schedule (adapted from emutracker-web's) runs in the
         container's `TZ`: a run checks everything followed, queues what's new as Update all
         does, then trims if chosen (after its downloads; not while one is paused). Run now
-        starts one at once. Schedule, default keep count and theme share one save bar; the
+        starts one at once. Schedule and theme share one save bar (the default keep count was there until December 11); the
         token and a kind's folder have forms of their own (a folder move works as `ostracker
         folder --kind K PATH --move/--leave` and waits while anything downloads or verifies).
         The disk bar is one bar (the collection's share of the drive): the mock-up's two
