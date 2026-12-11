@@ -123,7 +123,7 @@ identity provider. A light theme if someone asks for it.
 
 ## Work, in order
 
-- [ ] **0.1.0**, in steps on `main`, each tested and committed on its own.
+- [x] **0.1.0** (released December 11, 2026), in steps on `main`, each tested and committed on its own.
   - [x] **1. Skeleton:** FastAPI app, sign-in (sessions, remember me, lock-out, origin check,
         trusted proxies), the top bar with the two themes and the phone tab bar, the bundled
         fonts, Dockerfile on `ostracker:0.2.0`, entrypoint (PUID / PGID, password required),
@@ -176,7 +176,7 @@ identity provider. A light theme if someone asks for it.
         The disk bar is one bar (the collection's share of the drive): the mock-up's two
         coloured parts need inline widths, which the Content-Security-Policy forbids. Release
         notes link to GitHub's releases page for now.
-  - [ ] **7. Release:** README, compose.yaml, the Unraid template in `unraid-templates`, tried
+  - [x] **7. Release:** README, compose.yaml, the Unraid template in `unraid-templates`, tried
         on the maintainer's server; version 0.1.0.
     - [x] README (with screenshots in `docs/screenshots`), compose.yaml, the template
           `templates/ostracker-web.xml` (its screenshots in `screenshots/ostracker-web`).
@@ -185,7 +185,7 @@ identity provider. A light theme if someone asks for it.
     - [x] Catalogue and Follow redesigned after three other layouts were compared (December 11,
           2026): Tools and Appliances as tabs, Show all in each section of the Catalogue, the
           Follow page as one table with a column per choice ("Ledger").
-    - [ ] Tried on the maintainer's Unraid server (the template with Repository `:dev` until
+    - [x] Tried on the maintainer's Unraid server (the template with Repository `:dev` until
           0.1.0 exists).
-    - [ ] Version 0.1.0: `__version__`, `scripts/changelog.py release 0.1.0`, commit, tag
+    - [x] Version 0.1.0: `__version__`, `scripts/changelog.py release 0.1.0`, commit, tag
           `v0.1.0` (the workflow publishes `:0.1.0`, `:latest` and the GitHub release).

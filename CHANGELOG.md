@@ -2,9 +2,9 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
-## Unreleased
+## 0.1.0 (2026-12-11)
 
-- The first version is being built: sign-in, the page's frame and its two themes (Catalogue
+- The first version: sign-in, the page's frame and its two themes (Catalogue
   dark and Terminal), and the Docker image.
 - The Catalogue: the systems you follow, in tabs for Linux, BSD, Tools and Appliances, their
   newest releases (checked in the background every
