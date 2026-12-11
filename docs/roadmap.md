@@ -146,7 +146,7 @@ identity provider. A light theme if someone asks for it.
   - [x] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
         `settings.json`. One form for every kind (tabs, a filter, a save bar with a count of
         unsaved changes, Undo); what changed is checked again after Save; Unfollow on the
-        Catalogue. Needed OS Tracker 0.3.0 first (the Dockerfile is now on
+        Catalogue. Needed OS Tracker 0.3.0 first (the Dockerfile was then on
         `ostracker:0.3.0`): the default keep count for every line (`keep_default`, 0 on a new
         setup) and whether a line past its end of life keeps its last files (`keep_ended`),
         both set here under "For everything". The Catalogue's Keep column reads them through
@@ -154,8 +154,8 @@ identity provider. A light theme if someone asks for it.
         December 11: each system's own keep count (`keep["ubuntu"]`, its new release lines
         get it too) replaced the default on this page and on Settings, and releases became
         tick boxes followed only when ticked. The per-system count and `follow`'s release
-        choices are OS Tracker 0.4.0's: **the Dockerfile has to move to `ostracker:0.4.0`**
-        before this ships (with 0.3.0 the count is saved but its lines keep the default).
+        choices are OS Tracker 0.4.0's: the Dockerfile is on `ostracker:0.4.0` since
+        December 11, 2026.
   - [x] **5. Files:** the whole collection, verify, trim, delete (OS Tracker's `verify`,
         `trim`, `delete`). Verify all runs in the background (its progress live, the last
         result kept in `/config/web/verify.json`); Trim now and Delete ask first, and wait

@@ -9,7 +9,7 @@
 # Folders:  /data    the collection (linux/, bsd/...)
 #           /config  settings (ostracker/settings.json, shared with the command line), the
 #                    GitHub token file and the cache; the web UI's own files in web/
-FROM ghcr.io/decimus476/ostracker:0.3.0
+FROM ghcr.io/decimus476/ostracker:0.4.0
 
 COPY requirements.txt /web/requirements.txt
 RUN pip install --no-cache-dir --root-user-action=ignore -r /web/requirements.txt
