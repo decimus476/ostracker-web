@@ -79,5 +79,11 @@ run time.
   why. Commits use the maintainer's GitHub noreply address:
   `git config user.name decimus476 && git config user.email "181378099+decimus476@users.noreply.github.com"`
 - Release notes: a line under "## Unreleased" in `CHANGELOG.md` for each change users would notice.
+- Releases: set `__version__` in `src/ostracker_web/__init__.py`, run `python3 scripts/changelog.py
+  release X.Y.Z` ("## Unreleased" becomes the version), commit "Version X.Y.Z", tag `vX.Y.Z`. The
+  workflow checks the tag against `__version__` and the CHANGELOG, then publishes `:X.Y.Z`,
+  `:latest` and the GitHub release. The maintainer pushes the tag unless they ask otherwise.
+- Screenshots: `docs/screenshots` (README) and, the same files, `screenshots/ostracker-web` in
+  decimus476/unraid-templates (`../unraid-templates`, the template `templates/ostracker-web.xml`).
 - Explain things plainly; the maintainer isn't a Python specialist. Test before reporting, say
   what was and wasn't tested, and give exact commands to run.

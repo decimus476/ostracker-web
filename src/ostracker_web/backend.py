@@ -28,6 +28,13 @@ class LineOnDisk:
     sidecars: dict = field(default_factory=dict)    # checksum file / signature name -> version
     archived: int = 0              # old versions in its _archive
     archived_bytes: int = 0
+    recorded: bool = True          # in manifest.json (False: only its _archive is left)
+
+    @property
+    def ended(self):
+        """Nothing of it is current any more, only its archive (OS Tracker's rule: it reached
+        its end of life, or stopped being followed)."""
+        return not self.recorded and self.archived > 0
 
 
 class Backend:
@@ -97,7 +104,7 @@ class Backend:
                 arch = sub / T.ARCHIVE
                 versions = T.archived_versions(arch)
                 if versions:
-                    d = out.setdefault(sub.name, LineOnDisk(sub.name))
+                    d = out.setdefault(sub.name, LineOnDisk(sub.name, recorded=False))
                     d.archived = len(versions)
                     d.archived_bytes = sum(T.path_size(v) for v in versions)
         return out

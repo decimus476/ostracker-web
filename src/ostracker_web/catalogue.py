@@ -298,7 +298,7 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
             row.on_disk = dl.version
             if dl.archived:
                 row.archive = f"{dl.archived} · {human(dl.archived_bytes)}"
-        row.keep, row.keep_tone = keep_text(settings, eid, ln, ended=bool(dl) and not dl.version,
+        row.keep, row.keep_tone = keep_text(settings, eid, ln, ended=bool(dl) and dl.ended,
                                             archived=bool(dl and dl.archived))
         if ln in s["ended"]:
             row.tag = Tag("END OF LIFE", "warn")

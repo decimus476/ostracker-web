@@ -27,3 +27,8 @@ What's new in each version of ostracker-web (OS Tracker in the browser).
   Run now. Also the disk space used and free, the default number of old versions to keep,
   which signature checkers the image has, each kind's folder (moving its files), the GitHub
   token (save, test, remove), the theme, who is signed in, and the versions.
+- Set up on Unraid (a template in decimus476/unraid-templates), with Docker Compose or with
+  docker run: see the README. Moving over from OS Tracker's own container keeps what you
+  follow when this one uses its config folder.
+- Fixed: a release line whose download was stopped before any image arrived showed "Kept
+  (ended)".

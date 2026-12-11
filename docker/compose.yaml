@@ -8,11 +8,12 @@ services:
       - "8356:8356"
     volumes:
       - /path/to/your/collection:/data       # linux/, bsd/... are kept here
-      - ./config:/config                     # settings, the GitHub token and the cache
+      - ./config:/config                     # settings, the GitHub token and the cache (OS Tracker's
+                                             # own container's folder keeps its settings: README)
     environment:
       OSTRACKER_WEB_PASSWORD: "choose-a-password"     # required
       # OSTRACKER_WEB_USER: "admin"
-      # OSTRACKER_GITHUB_TOKEN: "github_pat_..."       # optional: only two systems come from GitHub
+      # OSTRACKER_GITHUB_TOKEN: "github_pat_..."       # optional: 60 checks an hour without one is usually plenty
       # OSTRACKER_WEB_TRUSTED_PROXIES: "172.18.0.0/16"  # only behind a reverse proxy (README)
       PUID: "1000"                     # your user and group (id -u / id -g)
       PGID: "1000"

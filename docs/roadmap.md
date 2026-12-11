@@ -163,3 +163,11 @@ identity provider. A light theme if someone asks for it.
         notes link to GitHub's releases page for now.
   - [ ] **7. Release:** README, compose.yaml, the Unraid template in `unraid-templates`, tried
         on the maintainer's server; version 0.1.0.
+    - [x] README (with screenshots in `docs/screenshots`), compose.yaml, the template
+          `templates/ostracker-web.xml` (its screenshots in `screenshots/ostracker-web`).
+          Moving over from OS Tracker's command-line container: point Config at its folder (the
+          settings are in the same place, `/config/ostracker/settings.json`).
+    - [ ] Tried on the maintainer's Unraid server (the template with Repository `:dev` until
+          0.1.0 exists).
+    - [ ] Version 0.1.0: `__version__`, `scripts/changelog.py release 0.1.0`, commit, tag
+          `v0.1.0` (the workflow publishes `:0.1.0`, `:latest` and the GitHub release).

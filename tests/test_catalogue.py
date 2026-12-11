@@ -270,6 +270,19 @@ class PageTest(Case):
         d = catalogue.detail(self.app_.state.backend, self.app_.state.checker, T.load_settings(), "debian")
         self.assertEqual(d.lines[0].keep, "Keep all")
 
+    def test_a_stopped_download_is_not_an_ended_line(self):
+        # a download that stopped leaves the release's checksum file and a record without files
+        # (OS Tracker's run()); the line hasn't ended, it has nothing on disk yet
+        folder = self.settings.data_dir / "linux" / "debian"
+        manifest = T.load_manifest(folder)
+        manifest["14"] = {"files": {}, "sidecars": {"SHA256SUMS": "14.0.0"}, "checked": "2026-12-10"}
+        (folder / "manifest.json").write_text(json.dumps(manifest))
+        on_disk = self.app_.state.backend.on_disk("debian")
+        self.assertFalse(on_disk["14"].ended)
+        self.assertFalse(on_disk["13"].ended)
+        self.assertEqual(catalogue.keep_text(T.load_settings(), "debian", "14", on_disk["14"].ended),
+                         ("Keep none", ""))
+
     def test_keep_count_shown(self):
         s = T.load_settings()
         s["keep"]["debian/13"] = 3
