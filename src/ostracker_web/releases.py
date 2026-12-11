@@ -52,7 +52,9 @@ def summary(p, entry, today=None) -> dict:
             "waiting": [{"line": r.line, "channel": r.channel, "version": r.version, "due": due}
                         for r, due in p.waiting],
             "ended": list(p.ended),
-            "errors": [[channel, msg] for channel, msg in p.errors]}
+            "errors": [[channel, msg] for channel, msg in p.errors],
+            "newest": p.newest,                     # the release Newest follows ("" = none)
+            "newest_waiting": [[line, list(missing)] for line, missing in p.newest_waiting]}
 
 
 class Checker:

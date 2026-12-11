@@ -12,7 +12,9 @@
 The page is one form for every system of every tab (Linux, BSD, Tools, Appliances), a table
 with a column for each choice; `save` reads it back. A system whose follow box isn't ticked is
 unfollowed (its files stay, and so do its keep counts). Releases are tick boxes, and only the
-ticked ones are followed (a new release isn't followed until you tick it). A row's Keep menu is
+ticked ones are followed (a new release isn't followed until you tick it), unless Newest is
+ticked: then the newest ready release is followed as well, and the next one once it's out
+(OS Tracker's "newest" in lines). A row's Keep menu is
 the system's count (keep_default, which the page doesn't show, only fills it in at first);
 "Per release" leaves each release line to the select under it.
 """
@@ -76,6 +78,9 @@ class Row:
     keep: str = "0"                # the Keep menu: "all", a number, or MIXED
     lookup: bool = False           # its release lines aren't known yet: the page can look them up
     choose: bool = True            # releases are tick boxes (only with end-of-life dates, see rows())
+    newest: bool = False           # Newest is ticked
+    newest_text: str = ""          # "following 14", "...13 waiting for dvd (x86-64)"; "" before a check
+    all_ticked: bool = False       # it follows every release (lines: null): ticking Newest unticks them
 
     @property
     def chips(self):
@@ -112,11 +117,24 @@ def _known_lines(backend, eid, follow, result):
     found |= set((result or {}).get("available") or [])      # every supported release, ticked or not
     found |= set(backend.on_disk(eid))
     found |= set((follow or {}).get("lines") or [])
+    found.discard(T.NEWEST)                                   # Newest has a box of its own
 
     def order(line):
         nums = [int(x) for x in line.replace("-", ".").split(".") if x.isdigit()]
         return (line in T.CHANNELS, [-n for n in nums], line)
     return sorted(found, key=order)
+
+
+def _newest_text(summary):
+    """What Newest does now, from a check: "following 14", "following 13, 14 waiting for dvd
+    (x86-64)", or "nothing ready yet"."""
+    picked = summary.get("newest") or ""
+    waiting = "; ".join(f"{line} waiting for {', '.join(missing)}"
+                        for line, missing in summary.get("newest_waiting") or [])
+    if summary.get("errors") and not picked:
+        return ""
+    text = f"following {picked}" if picked else "nothing ready yet"
+    return f"{text}, {waiting}" if waiting else text
 
 
 def _status(result, followed):
@@ -157,7 +175,8 @@ def rows(backend, checker, settings, tab):
                   [(ed["id"], ed["name"], ed["id"] in editions) for ed in e["editions"]],
                   next(ed["name"] for ed in e["editions"] if ed["id"] == T.main_edition(e)))
         lines = (follow or {}).get("lines")
-        row.lines_all = lines is None
+        row.lines_all = row.all_ticked = lines is None
+        row.newest = T.NEWEST in (lines or [])
         # Tick boxes only with end-of-life dates (Ubuntu 24.04, Debian 13): without them a
         # "release line" is often just the version (Tails 7.3), and ticking it would stop the
         # system at that version. Those follow their newest release (as OS Tracker's follow does).
@@ -178,7 +197,13 @@ def rows(backend, checker, settings, tab):
         elif not numbered:
             row.lines_text = "Newest" if "stable" in chosen else "Rolling"
         else:
-            row.lines_text = ", ".join(l.line for l in numbered if l.followed) or "None"
+            ticked = [l.line for l in numbered if l.followed]
+            if row.newest:
+                picked = (result or {}).get("summary", {}).get("newest") or ""
+                ticked = [f"Newest ({picked})" if picked else "Newest"] + [ln for ln in ticked if ln != picked]
+            row.lines_text = ", ".join(ticked) or "None"
+        if row.newest and result is not None:
+            row.newest_text = _newest_text(result["summary"])
         if result is not None:
             total = sum(f["size"] or 0 for l in result["summary"]["lines"] for f in l["files"])
             row.size = human(total)

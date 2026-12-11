@@ -106,6 +106,77 @@ class FollowTest(Case):
         self.assertEqual(r.status_code, 400)
         self.assertIn("Tick at least one release of Debian", r.text)
 
+    # Newest: the newest ready release, moving on by itself (OS Tracker 0.5.0, issue #1)
+
+    def debian_row(self):
+        from ostracker_web import follow as F
+        return F.row(self.app_.state.backend, self.app_.state.checker, "debian")
+
+    def test_newest_box(self):
+        text = self.client.get("/follow").text
+        box = text.index('name="line:debian" value="newest"')
+        self.assertLess(box, text.index('name="line:debian" value="13"'))
+        self.assertNotIn('name="line:debian" value="newest" checked', text)
+        self.save(**{"lines:debian": "some", "line:debian": ["newest"]})
+        self.assertEqual(T.load_settings()["follow"]["debian"]["lines"], ["newest"])
+        self.app_.state.checker.wait()
+        text = self.client.get("/follow").text
+        self.assertIn('name="line:debian" value="newest" checked', text)
+        self.assertIn("following 13", text)
+        self.assertIn('name="line:debian" value="12">', text)          # offered, not ticked
+        self.assertNotIn('name="keep:debian/newest"', text)
+
+    def test_newest_waits_on_the_page(self):
+        self.follow("debian", editions=("netinst", "dvd"))
+        s = T.load_settings()
+        s["follow"]["debian"]["lines"] = ["newest"]
+        T.save_settings(s)
+        self.source.releases[("debian", "stable")] = [
+            r for r in self.source.releases[("debian", "stable")] if r.line == "12"]
+        self.source.publish("debian", "13.3.0", "13", files=("netinst",))
+        self.on_disk("debian", "12", "12.13.0", [("debian-12.13.0-amd64-netinst.iso", "netinst"),
+                                                 ("debian-12.13.0-amd64-DVD.iso", "dvd")])
+        self.checked(self.app_)
+        self.assertEqual(self.debian_row().newest_text, "following 12, 13 waiting for dvd (x86-64)")
+
+    def test_newest_and_releases(self):
+        self.save(**{"lines:debian": "some", "line:debian": ["newest", "12"]})
+        self.assertEqual(T.load_settings()["follow"]["debian"]["lines"], ["newest", "12"])
+        self.app_.state.checker.wait()
+        text = self.client.get("/follow").text
+        self.assertIn('name="line:debian" value="newest" checked', text)
+        self.assertIn('name="line:debian" value="12" checked', text)
+        self.assertIn('name="line:debian" value="13">', text)
+        self.assertNotIn('<span class="m">newest</span>', text)       # not a release box of its own
+
+    def test_newest_saved_elsewhere(self):
+        # with the command line, and not checked since: the box is ticked all the same
+        s = T.load_settings()
+        s["follow"]["debian"]["lines"] = ["newest"]
+        T.save_settings(s)
+        text = self.client.get("/follow").text
+        self.assertIn('name="line:debian" value="newest" checked', text)
+        self.assertEqual(text.count('name="line:debian" value="newest"'), 1)
+        self.assertIn('data-newest-box', text)
+        self.assertNotIn('<span class="m">newest</span>', text)
+        self.assertNotIn('name="keep:debian/newest"', text)
+
+    def test_row_text_with_newest(self):
+        self.save(**{"lines:debian": "some", "line:debian": ["newest", "12"]})
+        self.app_.state.checker.wait()
+        row = self.debian_row()
+        self.assertTrue(row.newest)
+        self.assertEqual(row.lines_text, "Newest (13), 12")
+        self.assertEqual([l.line for l in row.numbered], ["13", "12"])
+
+    def test_all_ticked_row_is_marked(self):
+        text = self.client.get("/follow").text
+        self.assertIn('data-newest-clears', text)                     # Debian follows every release
+        self.assertTrue(self.debian_row().all_ticked)
+        self.save(**{"lines:debian": "some", "line:debian": ["13"]})
+        self.app_.state.checker.wait()
+        self.assertNotIn('data-newest-clears', self.client.get("/follow").text)
+
     def test_save(self):
         r = self.save(**{"follow": ["debian", "fedora"], "ed:fedora": ["netinst", "dvd"],
                          "ch:debian": ["stable", "rolling"], "lines:debian": "some", "line:debian": ["13"],
