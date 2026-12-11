@@ -121,6 +121,14 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
 Notifications (Apprise / ntfy), a base-path setting, more than one user, sign-in through an
 identity provider. A light theme if someone asks for it.
 
+## Next
+
+- [ ] **Release tick boxes start unticked** (asked for on December 11, 2026): on the Follow
+      page, a system's boxes under Releases aren't ticked for you when you follow it (today,
+      looking its releases up ticks every supported one). You tick the ones you want; saving a
+      followed system with none ticked already asks for one. OS Tracker's `follow` without
+      `--line` would match (an idea in its roadmap).
+
 ## Work, in order
 
 - [x] **0.1.0** (released December 11, 2026), in steps on `main`, each tested and committed on its own.
