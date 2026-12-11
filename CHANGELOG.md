@@ -2,7 +2,7 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
-## Unreleased
+## 0.2.0 (2026-12-11)
 
 - Follow: a **Newest** box before each system's releases (issue #1). It follows the newest
   release and moves on to the next one by itself, once the new one has every edition you
