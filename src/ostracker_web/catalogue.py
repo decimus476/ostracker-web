@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Catalogue page: the followed systems of one kind on the left, the chosen one on the right
-(its release lines, then the files of one line), and "New since your last visit" on top.
+"""The Catalogue page: the followed systems of one tab (Linux, BSD, Tools, Appliances) on the
+left, the chosen one on the right (its release lines, then the files of one line), or with "Show
+all" every system of a section one after another; "New since your last visit" on top.
 
 Everything is worked out here from three things: OS Tracker's settings (what you follow), the
 last release check of each system (releases.Checker) and what's in its folder (the manifest).
@@ -15,6 +16,7 @@ from urllib.parse import urlencode, urlsplit
 
 from ostracker import tracker as T
 
+from .backend import tab_of
 from .jobs import check_label
 
 CHANNEL_NAMES = {"stable": "Stable", "testing": "Testing", "rolling": "Rolling"}
@@ -125,6 +127,10 @@ class Detail:
     channel: str = ""
     line: str = ""
     job: object = None             # its download job while one is queued, running, waiting or paused
+    stored: int = 0                # files on disk now (every line), for Show all's one-line summary
+    stored_check: str = ""         # their checks in a few words, and its tone
+    stored_tone: str = "muted"
+    href: str = ""                 # the system on its own
 
 
 FILE_STATES = {"queued": "Queued", "downloading": "Downloading {pct}%", "verifying": "Checking…",
@@ -210,20 +216,26 @@ def mark_seen(backend, checker, prefs):
     prefs.save(seen={**(prefs.seen() or {}), **now})
 
 
-def context(backend, checker, prefs, downloads, kind="", eid="", channel="", line="", clock=time.time) -> dict:
+def context(backend, checker, prefs, downloads, kind="", eid="", channel="", line="", clock=time.time,
+            show="") -> dict:
+    """`kind` is a tab (backend.tabs()); `show` a section whose systems are all shown at once."""
     settings = backend.os_settings()
     followed = backend.followed(settings)
     entries = backend.entries
-    kinds = backend.kinds()
+    tabs = backend.tabs()
     if eid in followed:
-        kind = entries[eid]["kind"]
-    if kind not in dict(kinds):
-        kind = next((k for k, _ in kinds if any(entries[e]["kind"] == k for e in followed)),
-                    kinds[0][0] if kinds else "linux")
-    tabs = [(k, name, sum(entries[e]["kind"] == k for e in followed), k == kind) for k, name in kinds]
+        kind, show = tab_of(entries[eid]), ""
+    if kind not in dict(tabs):
+        kind = next((k for k, _ in tabs if any(tab_of(entries[e]) == k for e in followed)),
+                    tabs[0][0] if tabs else "linux")
+    tab_rows = [(k, name, sum(tab_of(entries[e]) == k for e in followed), k == kind) for k, name in tabs]
 
-    mine = sorted((e for e in followed if entries[e]["kind"] == kind), key=lambda e: entries[e]["name"].lower())
-    if eid not in mine:
+    mine = sorted((e for e in followed if tab_of(entries[e]) == kind), key=lambda e: entries[e]["name"].lower())
+    shown = [e for e in mine if entries[e]["section"] == show]
+    if shown:
+        eid = ""
+    elif eid not in mine:
+        show = ""
         eid = mine[0] if mine else ""
     sections = []
     for section, sname in T.SECTIONS.items():
@@ -243,12 +255,19 @@ def context(backend, checker, prefs, downloads, kind="", eid="", channel="", lin
                     row.label, row.tone = f"{row.label} NEW", "accent"
             rows.append(row)
         if rows:
-            sections.append((sname, rows))
+            sections.append(dict(id=section, name=sname, rows=rows, all_on=bool(shown) and section == show,
+                                 all_href=_link(kind=kind, all=section)))
 
+    many = [detail(backend, checker, settings, e, clock=clock, downloads=downloads) for e in shown]
+    for d in many:                                   # no line is picked when they're all shown
+        for r in d.lines:
+            r.selected = False
     items, _ = whats_new(backend, checker, prefs, followed)
     checked = [r["checked"] for e in followed if (r := checker.result(e, followed[e]))]
-    return dict(kind=kind, tabs=tabs, sections=sections, followed=bool(followed),
+    return dict(kind=kind, tabs=tab_rows, sections=sections, followed=bool(followed),
                 detail=detail(backend, checker, settings, eid, channel, line, clock, downloads) if eid else None,
+                many=many,
+                many_title=T.SECTIONS.get(show, ""), many_tab=dict(tabs).get(kind, ""),
                 news=items, checked=when(min(checked), clock) if checked else "",
                 checking=checker.busy(), collection_missing=backend.collection_missing(),
                 updates=sum(_has_new(checker.result(e, followed[e])) for e in followed))
@@ -266,6 +285,7 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
     followed_channels = [c for c in T.CHANNELS if c in (follow.get("channels") or [T.first_channel(entry)])]
     channel = channel if channel in followed_channels else followed_channels[0]
     d.channel = channel
+    d.href = _link(id=eid)
     d.job = downloads.active_for(eid) if downloads else None
     going = {f.name: f for f in d.job.files.values()} if d.job else {}
     if len(followed_channels) > 1:
@@ -339,4 +359,20 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
                                    "", "On disk", "muted"))
     if dl and dl.sidecars:
         d.files.append(FileRow(", ".join(sorted(dl.sidecars)), "Alongside", "", "Saved", "ok", alongside=True))
+    _stored(d, disk)
     return d
+
+
+def _stored(d, disk):
+    """Show all's one line about a system's files: how many are on disk, and their checks."""
+    recs = [rec for dl in disk.values() for rec in dl.files.values()]
+    d.stored = len(recs)
+    if not recs:
+        return
+    labels = [check_label(rec.get("signature"))[:2] for rec in recs]
+    if len(set(labels)) == 1:
+        d.stored_check, d.stored_tone = labels[0]
+    else:
+        n = sum(tone != "ok" for _, tone in labels)
+        d.stored_check = f"SHA256 OK · {n} of {len(recs)} without a signature check"
+        d.stored_tone = "warn"

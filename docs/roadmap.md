@@ -77,19 +77,27 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
 - **Top bar:** OS Tracker, the pages Catalogue / Follow / Files / Downloads (with how many are
   going) / Settings, the theme switch, "Signed in as" and Sign out. On phones the pages move to
   a tab bar at the bottom.
-- **Catalogue:** kind tabs (Linux, BSD, Windows, macOS, Mobile, with counts), "Checked ... /
+- **Catalogue:** tabs with counts: each kind's distributions (Linux, BSD, later Windows, macOS,
+  Mobile), then **Tools** and **Appliances** of every kind (tabs of their own since December 11,
+  2026; their folders are still by kind, see OS Tracker's roadmap), "Checked ... /
   next run ...", **Check all**, **Update all (n)**; a "New since your last visit" strip (new
   releases, lines that reached their end of life; **Mark as seen**). The followed systems on
-  the left, in sections (Distributions / Tools / Appliances), with a filter and each system's
-  version or NEW; the chosen system on the right: its source and signing key, a Stable / Rolling
+  the left, in sections, each starting with **Show all** (every system of the section one after
+  another, with space between them: name, buttons, release lines and a line about its files),
+  then each system's version or NEW; the chosen system on the right: its source and signing key, a Stable / Rolling
   switch, **Files**, **Notes**, **Unfollow**, **Update**; its release lines (line, latest,
   released, on disk, archive, keep, status) and the latest files with their checks. The current
   download along the bottom. On phones the list and the system are separate screens, and tables
   become stacked rows.
-- **Follow:** "for everything" settings (CPU types, old versions to keep, keep lines past their
-  end of life), then a table per kind: follow tick, **channels as tick boxes** (a system with
-  one channel says so), editions, lines, size each run, and a **Status** column for the tags
-  (NEW, QUIET, Up to date, Not followed). A save bar (Undo / Save) at the bottom.
+- **Follow** (the "Ledger" layout since December 11, 2026): a **Defaults** strip (CPU types,
+  old versions to keep, keep lines past their end of life), the tabs with "followed / all", a
+  filter and Show (everything / followed / not followed), then one table per tab with a column
+  for each choice: follow tick, system (with NEW / PROBLEM tags), a tick column per channel the
+  tab's systems have ("none" where a system hasn't it), editions as chips (a click lists them
+  all), a Lines menu (every supported line, or Pick lines), a Keep menu (one count for all of
+  the system's lines, or Per line) and size each run. Rows with unsaved changes are marked and
+  named in the save bar (Undo / Save). CPU types stay under Defaults: OS Tracker has no
+  per-system CPU types or "newest line only"; both would be OS Tracker features first.
 - **Files** is **a page of its own** (decided when approving the mock-ups): every file in the
   collection in one list, grouped by system (folder, count, size, **Delete all**), each file
   with version, size, date downloaded, check and **Delete**; tags for older versions, rolling
@@ -167,6 +175,9 @@ identity provider. A light theme if someone asks for it.
           `templates/ostracker-web.xml` (its screenshots in `screenshots/ostracker-web`).
           Moving over from OS Tracker's command-line container: point Config at its folder (the
           settings are in the same place, `/config/ostracker/settings.json`).
+    - [x] Catalogue and Follow redesigned after three other layouts were compared (December 11,
+          2026): Tools and Appliances as tabs, Show all in each section of the Catalogue, the
+          Follow page as one table with a column per choice ("Ledger").
     - [ ] Tried on the maintainer's Unraid server (the template with Repository `:dev` until
           0.1.0 exists).
     - [ ] Version 0.1.0: `__version__`, `scripts/changelog.py release 0.1.0`, commit, tag

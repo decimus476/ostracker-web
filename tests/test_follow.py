@@ -34,21 +34,39 @@ class FollowTest(Case):
     def test_the_page(self):
         text = self.client.get("/follow").text
         self.assertIn("Following 1 of 4 systems", text)
-        self.assertIn('data-follow-tab="linux" aria-current="true">Linux <span class="m count">1 / 3</span>', text)
+        self.assertIn('data-follow-tab="linux" aria-current="true">Linux <span class="m count">1 / 2</span>', text)
         self.assertIn('data-follow-tab="bsd">BSD <span class="m count">0 / 1</span>', text)
-        self.assertIn('name="follow" value="debian" checked', text)
-        self.assertIn('name="follow" value="fedora">', text)                      # not followed
-        self.assertIn("Main edition: Net install", text)
-        self.assertIn("Stable (the only one)", text)                              # Fedora here
-        self.assertIn('name="ch:debian" value="rolling">', text)                  # Debian has two
-        self.assertIn("Every supported line", text)
+        self.assertIn('data-follow-tab="tools">Tools <span class="m count">0 / 1</span>', text)
+        self.assertIn('name="follow" value="debian" aria-label="Follow Debian" checked', text)
+        self.assertIn('name="follow" value="fedora" aria-label="Follow Fedora">', text)     # not followed
+        # a column for each channel the tab's systems have; "none" where one hasn't it
+        self.assertIn('<th scope="col">Stable</th><th scope="col">Rolling</th><th scope="col">Editions</th>', text)
+        self.assertIn('name="ch:debian" value="rolling" aria-label="Rolling channel of Debian">', text)
+        self.assertIn('checked disabled aria-label="Stable: the only channel of Fedora"', text)
+        self.assertIn('<input type="hidden" name="ch:fedora" value="stable">', text)
+        self.assertIn('<span class="chip">Net install</span> <span class="edit">+1</span>', text)
+        self.assertIn('<option value="all" selected>Every supported line (2)</option>', text)
         self.assertIn('name="line:debian" value="13" checked', text)
+        self.assertIn('name="keeprow:debian"', text)
         self.assertIn('name="keep:debian/13"', text)
         self.assertIn("NEW 13.3.0", text)
-        self.assertIn("Not followed", text)
         self.assertIn('<option value="0" selected>None (newest only)</option>', text)    # a new setup
         self.assertIn('name="keep_ended" checked', text)
-        self.assertIn('hidden>', self.client.get("/follow?kind=bsd").text)       # the other tab hidden
+        self.assertIn('data-follow-panel="linux" hidden', self.client.get("/follow?kind=bsd").text)
+        tools = self.client.get("/follow?kind=tools").text
+        self.assertIn('data-follow-tab="tools" aria-current="true"', tools)
+        self.assertIn('value="memtest"', tools)
+
+    def test_a_row_keep_sets_every_line(self):
+        self.save(**{"keeprow:debian": "2", "keep:debian/13": "default", "keep:debian/12": "5"})
+        self.assertEqual(T.load_settings()["keep"], {"debian/13": 2, "debian/12": 2})
+        text = self.client.get("/follow").text
+        self.assertIn('<option value="2" selected>2 per line</option>', text)
+        self.save(**{"keeprow:debian": "mixed", "keep:debian/13": "1", "keep:debian/12": "2"})
+        self.assertEqual(T.load_settings()["keep"], {"debian/13": 1, "debian/12": 2})
+        self.assertIn('<option value="mixed" selected>Per line</option>', self.client.get("/follow").text)
+        self.save(**{"keeprow:debian": "default", "keep:debian/13": "1", "keep:debian/12": "2"})
+        self.assertEqual(T.load_settings()["keep"], {})
 
     def test_save(self):
         r = self.save(**{"follow": ["debian", "fedora"], "ed:fedora": ["netinst", "dvd"],

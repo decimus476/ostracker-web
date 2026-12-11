@@ -13,7 +13,7 @@ appliances) from their **official download servers** as new versions come out, c
 file against the project's published checksums and signatures, and keeps an archive of older
 versions. A normal web page, on your phone too.
 
-![The Catalogue: the systems you follow on the left; Debian chosen, with its release lines, what's on disk and the checks of its files](docs/screenshots/catalogue.png)
+![The Catalogue: tabs for Linux, BSD, Tools and Appliances; the systems you follow on the left with Show all; Debian chosen, with its release lines, what's on disk and the checks of its files](docs/screenshots/catalogue.png)
 
 - **Follow** the systems you want: their channels (stable, testing, rolling), editions, release
   lines and CPU types (x86-64, ARM64, RISC-V).
@@ -33,10 +33,10 @@ and openssl for the signature checks.
 
 ## Screenshots
 
-**Follow**: tick what you want, with the channels, editions and release lines, and how many old
-versions to keep.
+**Follow**: one table per tab, with a column for each choice: follow, channels, editions,
+release lines and how many old versions to keep.
 
-![The Follow page: CPU types and old versions to keep for everything, then the Linux systems with their follow ticks, channels, editions, lines, size and status](docs/screenshots/follow.png)
+![The Follow page: the defaults (CPU types, old versions to keep), the Linux, BSD, Tools and Appliances tabs, then a table of systems with follow ticks, channel ticks, editions, lines, keep and size each run](docs/screenshots/follow.png)
 
 **Files**: the whole collection, grouped by system, with Verify all, Trim now and Delete.
 

@@ -161,7 +161,7 @@ footer.current form { display: inline; }
 .filter input { text-transform: none; letter-spacing: 0; font-size: 14px; }
 .everything { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 14px 16px;
   border: 1px solid var(--line); border-radius: 3px; background: var(--side); font-size: 13px; }
-.everything h2 { flex-basis: 100%; }
+.everything h2 { margin-right: 4px; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .ticks legend { float: left; margin-right: 6px; color: var(--muted); }
@@ -169,28 +169,37 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 select { padding: 6px 8px; border: 1px solid var(--strong); border-radius: 3px; background: var(--bg); color: var(--fg);
   font: inherit; text-transform: inherit; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-.kinds.kinds { border-bottom: 1px solid var(--line); }
-.follows { min-width: 900px; }
-.follows th[scope=col]:nth-child(1) { width: 19%; } .follows th[scope=col]:nth-child(2) { width: 15%; }
-.follows th[scope=col]:nth-child(3) { width: 31%; } .follows th[scope=col]:nth-child(4) { width: 14%; }
-.follows th[scope=col]:nth-child(5) { width: 10%; }
-.follows td, .follows th { vertical-align: top; text-align: left; }
+.followbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-bottom: 1px solid var(--line); }
+.followbar .filter input { width: 200px; padding: 6px 10px; }
+.follows { min-width: 980px; }
+.follows td, .follows th { vertical-align: top; text-align: left; white-space: nowrap; }
+.follows .num { text-align: right; }
+.follows .tick { width: 1%; }
 .follows tr.group th { padding-top: 16px; font-size: 11px; letter-spacing: .06em; text-transform: var(--cap); color: var(--muted); }
-.follows .name { display: flex; gap: 8px; align-items: center; }
+.follows th.name .note { font-size: 11px; font-weight: 400; color: var(--warn); }
+.follows tr.changed > * { background: var(--sel); }
+.follows .no { color: var(--muted); font-size: 12px; }
+.follows select { padding: 4px 6px; font-size: 12px; }
+.chip { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 2px; background: var(--line); color: var(--fg); }
+.follows details.eds summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.follows details.eds summary::-webkit-details-marker { display: none; }
+.follows details.eds .edit { color: var(--accent); font-size: 12px; text-decoration: underline; }
+.follows details.eds[open] summary { margin-bottom: 6px; }
+.follows details.eds .wrap { white-space: normal; max-width: 340px; }
 .stack { display: flex; flex-direction: column; gap: 4px; }
 .wrap { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.follows details summary { cursor: pointer; color: var(--accent); }
-.follows details .wrap { margin-top: 4px; }
-.follows details.lines { margin-top: 4px; }
-.follows details.lines[open] { display: flex; flex-direction: column; gap: 6px; }
+.follows .pick { margin-top: 6px; white-space: normal; max-width: 260px; }
+.follows .perline { margin-top: 6px; }
+/* a line list or per-line counts only when the row's menu asks for them */
+tr.sys:not(:has(select.lines option[value=some]:checked)) .pick { display: none; }
+tr.sys:not(:has(select.keeprow option[value=mixed]:checked)) .perline { display: none; }
 .mini { border-collapse: collapse; font-size: 12px; }
 .mini th, .mini td { padding: 3px 8px 3px 0; text-align: left; font-weight: 400; }
 .mini thead th { color: var(--muted); }
 .mini select { padding: 3px 6px; }
-/* a system that isn't followed shows its defaults; its choices appear once it's ticked */
-tr.sys:not(:has(input.follow:checked)) .opts { display: none; }
-tr.sys:has(input.follow:checked) .def { display: none; }
+/* a system that isn't followed: its name in grey */
 tr.sys:not(:has(input.follow:checked)) > th { font-weight: 400; color: var(--muted); }
+tr.sys:has(input.follow:checked) > th { font-weight: 600; }
 .savebar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
   padding: 12px 24px; margin: 0 -32px -24px; border-top: 1px solid var(--strong); background: var(--bg); font-size: 13px; }
 
@@ -259,6 +268,15 @@ tr.sys:not(:has(input.follow:checked)) > th { font-weight: 400; color: var(--mut
 .segment a[aria-current] { background: var(--fg); color: var(--bg); }
 .back { display: none; font-size: 13px; }
 .back.always { display: inline; }
+.li.all { color: var(--accent); }
+.li.all.on { color: var(--fg); }
+.detail.many { gap: 0; }
+.manyhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--strong); }
+.manyhead h1 { margin: 0; }
+.system { display: flex; flex-direction: column; gap: 16px; padding: 32px 0 40px; border-bottom: 1px solid var(--line); }
+.system:last-child { border-bottom: 0; }
+.system .title h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg); }
+.stored { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .welcome p { max-width: 70ch; }
 .markdown { max-width: 80ch; line-height: 1.6; }
 .markdown h1, .markdown h2, .markdown h3 { font-size: 16px; color: var(--fg); letter-spacing: 0; text-transform: none; }
@@ -297,7 +315,13 @@ tr.sys:not(:has(input.follow:checked)) > th { font-weight: 400; color: var(--mut
   .follows .mini tbody { display: table-row-group; } .follows .mini tr { display: table-row; padding: 0; border: 0; }
   .follows .mini th, .follows .mini td { display: table-cell; padding: 3px 8px 3px 0; }
   .follows td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); }
-  .follows td[data-label="Size each run"]:empty, .follows td[data-label="Lines"]:has(> span:empty:only-child) { display: none; }
+  .follows td[data-label="Each run"]:empty { display: none; }
+  .follows td, .follows th { white-space: normal; }
+  .follows .tick { width: auto; }
+  .follows td.tick[data-label] { display: inline-block; min-width: 64px; padding-right: 14px; }
+  .follows td.tick:first-child { float: left; padding: 4px 10px 0 4px; }
+  .follows th.name { padding-top: 4px; }
+  .system { padding: 20px 0 28px; }
   footer.current .name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   footer.current progress { flex: 0 0 72px; }
   footer.current form, footer.current > .muted { display: none; }

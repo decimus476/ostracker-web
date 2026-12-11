@@ -1,4 +1,53 @@
 {# The Catalogue: reloaded every few seconds while release checks run (htmx). #}
+{% macro system_head(d, h) %}
+      <div class="head">
+        <div class="title">
+          <{{ h }}>{{ d.name }}</{{ h }}>
+          <div class="small muted">{% if d.home %}<a href="{{ d.home }}" target="_blank" rel="noopener noreferrer">{{ d.home_host }}</a>{% endif %}{% if d.key %} · signed by <span class="m raw">{{ d.key }}</span>{% endif %}</div>
+        </div>
+        <div class="grow"></div>
+        {% if d.channels %}
+        <nav class="segment" aria-label="Channel">
+          {% for name, href, on in d.channels %}<a href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+        </nav>
+        {% endif %}
+        <a class="b" href="/files?id={{ d.eid|urlencode }}">Files</a>
+        {% if d.notes_href %}<a class="b" href="{{ d.notes_href }}">Notes</a>{% endif %}
+        <form method="post" action="/unfollow/{{ d.eid }}"><button class="b" title="Its files stay where they are">Unfollow</button></form>
+        {% if d.job %}<a class="b primary" href="/downloads">{{ "Paused" if d.job.state == "paused" else "Updating…" }}</a>
+        {% else %}<form method="post" action="/update/{{ d.eid }}"><button class="b primary">Update</button></form>{% endif %}
+      </div>
+      {% for e in d.errors %}
+      <div class="banner bad" role="alert"><span>Couldn't check: {{ e }}</span>
+        <form method="post" action="/check/{{ d.eid }}"><button class="b small">Retry</button></form></div>
+      {% endfor %}
+      {% if d.never_checked %}
+      <p class="muted">{% if d.checking %}Checking for the newest release…{% else %}Not checked yet.{% endif %}</p>
+      {% endif %}
+{% endmacro %}
+{% macro system_lines(d) %}
+      {% if d.lines %}
+      <section>
+        <h2>Release lines</h2>
+        <div class="scroll">
+        <table class="t lines">
+          <thead><tr><th scope="col">Line</th><th scope="col">Latest</th>{% if d.show_released %}<th scope="col">Released</th>{% endif %}{% if d.show_end %}<th scope="col">Supported to</th>{% endif %}<th scope="col">On disk</th><th scope="col">Archive</th><th scope="col">Keep</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            {% for r in d.lines %}
+            <tr{% if r.selected %} class="on"{% endif %}>
+              <th scope="row"><a href="{{ r.href }}">{{ r.line }}</a></th>
+              <td class="m" data-label="Latest">{{ r.latest }}</td>{% if d.show_released %}<td class="m" data-label="Released">{{ r.released }}</td>{% endif %}{% if d.show_end %}<td class="m" data-label="Supported to">{{ r.end }}</td>{% endif %}
+              <td class="m" data-label="On disk">{{ r.on_disk }}</td><td class="m" data-label="Archive">{{ r.archive }}</td>
+              <td class="{{ r.keep_tone }}" data-label="Keep">{{ r.keep }}</td>
+              <td>{% if r.tag %}<span class="tag {{ r.tag.tone }}">{{ r.tag.text }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </section>
+      {% endif %}
+{% endmacro %}
 <div id="catalogue" class="catalogue{% if picked %} picked{% endif %}"
   {% if checking %}hx-get="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
   <div class="kindbar">
@@ -35,62 +84,39 @@
   {% else %}
   <div class="split">
     <aside class="systems">
-      {% for sname, rows in sections %}
-      <div class="cap section">{{ sname }}</div>
-      {% for r in rows %}
+      {% for sec in sections %}
+      <div class="cap section">{{ sec.name }}</div>
+      <a class="li all{% if sec.all_on %} on{% endif %}" href="{{ sec.all_href }}"{% if sec.all_on %} aria-current="true"{% endif %}><span>Show all</span><span class="m">{{ sec.rows|length }}</span></a>
+      {% for r in sec.rows %}
       <a class="li{% if r.selected %} on{% endif %}" href="/?id={{ r.eid }}"{% if r.selected %} aria-current="true"{% endif %}><span>{{ r.name }}</span><span class="m {{ r.tone }}">{{ r.label }}</span></a>
       {% endfor %}
       {% endfor %}
-      {% if not sections %}<p class="muted small pad">You don't follow any systems of this kind.</p>{% endif %}
+      {% if not sections %}<p class="muted small pad">You don't follow any systems in this tab.</p>{% endif %}
     </aside>
-    {% if detail %}{% set d = detail %}
+    {% if many %}
+    <main class="detail many">
+      <a class="back" href="/?kind={{ kind }}">Back to the list</a>
+      <div class="manyhead">
+        <h1>{{ many_title }}</h1>
+        <span class="small muted">All {{ many|length }} you follow in {{ many_tab }}, one after another. Pick one on the left to see only it, with its files.</span>
+      </div>
+      {% for d in many %}
+      <article class="system">
+        {{ system_head(d, "h2") }}
+        {{ system_lines(d) }}
+        <div class="small muted stored">
+          {% if d.stored %}<span>{{ d.stored }} file{{ "" if d.stored == 1 else "s" }} on disk</span>{% if d.editions %}<span>{{ d.editions }}</span>{% endif %}<span class="m {{ d.stored_tone }}">{{ d.stored_check }}</span>
+          {% else %}<span>Nothing on disk yet{% if d.editions %}: {{ d.editions }}{% endif %}</span>{% endif %}
+          <a href="{{ d.href }}">Show its files</a>
+        </div>
+      </article>
+      {% endfor %}
+    </main>
+    {% elif detail %}{% set d = detail %}
     <main class="detail">
       <a class="back" href="/?kind={{ kind }}">Back to the list</a>
-      <div class="head">
-        <div class="title">
-          <h1>{{ d.name }}</h1>
-          <div class="small muted">{% if d.home %}<a href="{{ d.home }}" target="_blank" rel="noopener noreferrer">{{ d.home_host }}</a>{% endif %}{% if d.key %} · signed by <span class="m raw">{{ d.key }}</span>{% endif %}</div>
-        </div>
-        <div class="grow"></div>
-        {% if d.channels %}
-        <nav class="segment" aria-label="Channel">
-          {% for name, href, on in d.channels %}<a href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
-        </nav>
-        {% endif %}
-        <a class="b" href="/files?id={{ d.eid|urlencode }}">Files</a>
-        {% if d.notes_href %}<a class="b" href="{{ d.notes_href }}">Notes</a>{% endif %}
-        <form method="post" action="/unfollow/{{ d.eid }}"><button class="b" title="Its files stay where they are">Unfollow</button></form>
-        {% if d.job %}<a class="b primary" href="/downloads">{{ "Paused" if d.job.state == "paused" else "Updating…" }}</a>
-        {% else %}<form method="post" action="/update/{{ d.eid }}"><button class="b primary">Update</button></form>{% endif %}
-      </div>
-      {% for e in d.errors %}
-      <div class="banner bad" role="alert"><span>Couldn't check: {{ e }}</span>
-        <form method="post" action="/check/{{ d.eid }}"><button class="b small">Retry</button></form></div>
-      {% endfor %}
-      {% if d.never_checked %}
-      <p class="muted">{% if d.checking %}Checking for the newest release…{% else %}Not checked yet.{% endif %}</p>
-      {% endif %}
-      {% if d.lines %}
-      <section>
-        <h2>Release lines</h2>
-        <div class="scroll">
-        <table class="t lines">
-          <thead><tr><th scope="col">Line</th><th scope="col">Latest</th>{% if d.show_released %}<th scope="col">Released</th>{% endif %}{% if d.show_end %}<th scope="col">Supported to</th>{% endif %}<th scope="col">On disk</th><th scope="col">Archive</th><th scope="col">Keep</th><th scope="col">Status</th></tr></thead>
-          <tbody>
-            {% for r in d.lines %}
-            <tr{% if r.selected %} class="on"{% endif %}>
-              <th scope="row"><a href="{{ r.href }}">{{ r.line }}</a></th>
-              <td class="m" data-label="Latest">{{ r.latest }}</td>{% if d.show_released %}<td class="m" data-label="Released">{{ r.released }}</td>{% endif %}{% if d.show_end %}<td class="m" data-label="Supported to">{{ r.end }}</td>{% endif %}
-              <td class="m" data-label="On disk">{{ r.on_disk }}</td><td class="m" data-label="Archive">{{ r.archive }}</td>
-              <td class="{{ r.keep_tone }}" data-label="Keep">{{ r.keep }}</td>
-              <td>{% if r.tag %}<span class="tag {{ r.tag.tone }}">{{ r.tag.text }}</span>{% endif %}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        </div>
-      </section>
-      {% endif %}
+      {{ system_head(d, "h1") }}
+      {{ system_lines(d) }}
       {% if d.files %}
       <section>
         <div class="sechead"><h2>{{ d.files_title }}</h2><span class="small muted">Editions you follow: {{ d.editions }}</span></div>

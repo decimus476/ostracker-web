@@ -61,9 +61,22 @@
     source.addEventListener("files", redrawFiles);
   });
 
-  // ---- The Follow page: kind tabs, the filter, the save bar's count of changes ----
+  // ---- The Follow page: tabs, the filter, changed rows and the save bar ----
+  function changed(el) {
+    if (el.type === "checkbox" || el.type === "radio") {
+      return el.checked !== el.defaultChecked && (el.type === "checkbox" || el.checked);
+    }
+    if (el.tagName === "SELECT") {
+      for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].selected !== el.options[i].defaultSelected) return true;
+      }
+    }
+    return false;
+  }
+
   function setUpFollow(form) {
     var note = form.querySelector("[data-save-note]");
+    var what = form.querySelector("[data-save-what]");
     var first = note.textContent;
 
     form.addEventListener("click", function (e) {
@@ -82,46 +95,58 @@
       history.replaceState(null, "", "/follow?kind=" + encodeURIComponent(kind));
     });
 
-    function changes() {
-      var n = 0;
-      form.querySelectorAll("input[type=checkbox], input[type=radio]").forEach(function (i) {
-        if (i.checked !== i.defaultChecked && (i.type === "checkbox" || i.checked)) n++;
+    // each row that changed is marked, and named in the save bar
+    function update() {
+      var names = [];
+      form.querySelectorAll("tr.sys").forEach(function (tr) {
+        var any = false;
+        tr.querySelectorAll("input, select").forEach(function (el) { if (changed(el)) any = true; });
+        var follow = tr.querySelector("input.follow");
+        var text = "";
+        if (follow.checked !== follow.defaultChecked) text = follow.checked ? "new follow" : "unfollowed";
+        else if (any) text = "changed";
+        tr.classList.toggle("changed", any);
+        tr.querySelector("[data-row-note]").textContent = text;
+        if (any) names.push(tr.querySelector("th.name").firstChild.textContent.trim() + (text === "changed" ? "" : " (" + text + ")"));
       });
-      form.querySelectorAll("select").forEach(function (s) {
-        for (var i = 0; i < s.options.length; i++) {
-          if (s.options[i].selected !== s.options[i].defaultSelected) { n++; break; }
-        }
+      var defaults = false;
+      form.querySelectorAll("[data-defaults] input, [data-defaults] select").forEach(function (el) {
+        if (changed(el)) defaults = true;
       });
-      return n;
-    }
-    form.addEventListener("change", function () {
-      var n = changes();
+      if (defaults) names.unshift("the defaults");
+      var n = names.length;
       note.textContent = n ? n + (n === 1 ? " change" : " changes") + " not saved" : first;
-    });
-    form.addEventListener("reset", function () {
-      setTimeout(function () { note.textContent = first; }, 0);
-    });
+      what.textContent = n ? names.join(", ") : "";
+    }
+    form.addEventListener("change", update);
+    form.addEventListener("reset", function () { setTimeout(update, 0); });
 
-    var filter = document.querySelector("[data-filter]");
-    if (filter) {
-      filter.hidden = false;
-      filter.querySelector("input").addEventListener("input", function (e) {
-        var q = e.target.value.trim().toLowerCase();
-        form.querySelectorAll("[data-follow-panel] tbody").forEach(function (body) {
-          var group = null, any = false;
-          body.querySelectorAll("tr.group, tr.sys").forEach(function (tr) {
-            if (tr.classList.contains("group")) {
-              if (group) group.hidden = !any;
-              group = tr; any = false;
-              return;
-            }
-            tr.hidden = q !== "" && tr.getAttribute("data-name").indexOf(q) === -1;
-            if (!tr.hidden) any = true;
-          });
-          if (group) group.hidden = !any;
+    // the filter and Show (followed / not followed), over every tab
+    var filter = form.querySelector("[data-filter]");
+    var show = form.querySelector("[data-show]");
+    function narrow() {
+      var q = filter.querySelector("input").value.trim().toLowerCase();
+      var which = show.querySelector("select").value;
+      form.querySelectorAll("[data-follow-panel] tbody").forEach(function (body) {
+        var group = null, any = false, shown = 0;
+        body.querySelectorAll("tr.group, tr.sys").forEach(function (tr) {
+          if (tr.classList.contains("group")) {
+            if (group) group.hidden = !any;
+            group = tr; any = false;
+            return;
+          }
+          var on = tr.querySelector("input.follow").checked;
+          tr.hidden = (q !== "" && tr.getAttribute("data-name").indexOf(q) === -1) ||
+                      (which === "followed" && !on) || (which === "not" && on);
+          if (!tr.hidden) { any = true; shown++; }
         });
+        if (group) group.hidden = !any;
+        body.querySelector("tr.nomatch").hidden = shown > 0;
       });
     }
+    filter.hidden = show.hidden = false;
+    filter.querySelector("input").addEventListener("input", narrow);
+    show.querySelector("select").addEventListener("change", narrow);
   }
 
   document.addEventListener("DOMContentLoaded", function () {

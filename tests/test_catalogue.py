@@ -231,9 +231,11 @@ class PageTest(Case):
     def test_the_list(self):
         text = self.client.get("/").text
         # Linux by default; sections; Debian first (alphabetical) and chosen
-        self.assertIn('<a href="/?kind=linux" aria-current="page">Linux <span class="m count">3</span>', text)
+        self.assertIn('<a href="/?kind=linux" aria-current="page">Linux <span class="m count">2</span>', text)
+        self.assertIn('<a href="/?kind=tools">Tools <span class="m count">1</span>', text)   # a tab of its own
         self.assertIn("Distributions", text)
-        self.assertIn("Tools", text)
+        self.assertNotIn("memtest86+", text)
+        self.assertIn('href="/?kind=linux&amp;all=distributions"><span>Show all</span><span class="m">2</span>', text)
         self.assertLess(text.index(">Debian<"), text.index(">Fedora<"))
         self.assertIn('<span class="m accent">13.3.0 NEW</span>', text)       # something to download
         self.assertIn('<span class="m muted">43</span>', text)                  # up to date
@@ -241,6 +243,27 @@ class PageTest(Case):
         self.assertIn("Update all (3)", text)                                  # memtest86+: nothing on disk yet
         self.assertIn("FreeBSD", self.client.get("/?kind=bsd").text)
         self.assertIn('aria-current="page">BSD', self.client.get("/?id=freebsd").text)
+        tools = self.client.get("/?kind=tools").text
+        self.assertIn(">memtest86+<", tools)
+        self.assertIn('href="/?kind=tools&amp;all=tools"', tools)
+        self.assertIn('aria-current="page">Tools', self.client.get("/?id=memtest").text)
+
+    def test_show_all(self):
+        text = self.client.get("/?kind=linux&all=distributions").text
+        self.assertIn('class="li all on" href="/?kind=linux&amp;all=distributions" aria-current="true"', text)
+        self.assertIn("All 2 you follow in Linux, one after another", text)
+        self.assertIn("<h2>Debian</h2>", text)
+        self.assertIn("<h2>Fedora</h2>", text)
+        self.assertLess(text.index("<h2>Debian</h2>"), text.index("<h2>Fedora</h2>"))
+        self.assertNotIn('class="li on"', text)                   # no single system picked
+        self.assertNotIn("files · x86-64", text)                  # each system in one line, not its files
+        self.assertIn('2 files on disk</span><span>Net install</span><span class="m ok">SHA256 OK · SIG OK</span>', text)
+        self.assertIn('<span class="m warn">SHA256 OK · SIG NOT CHECKED</span>', text)       # Fedora's
+        self.assertIn('href="/?id=fedora">Show its files', text)
+        self.assertIn('class="catalogue picked"', text)           # a phone shows the list part
+        self.assertIn("<h2>memtest86+</h2>", self.client.get("/?kind=tools&all=tools").text)
+        # a section with nothing followed in it: the first system, as before
+        self.assertIn('class="li on" href="/?id=debian"', self.client.get("/?kind=linux&all=appliances").text)
 
     def test_release_lines(self):
         text = self.client.get("/?id=debian").text

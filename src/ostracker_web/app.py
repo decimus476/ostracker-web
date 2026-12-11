@@ -28,7 +28,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from . import __version__, catalogue, downloadview, filespage, follow, notes, schedule, settingspage
 from .activity import ActivityLog, Tee
-from .backend import Backend
+from .backend import Backend, tab_of
 from .jobs import Downloads
 from .releases import Checker
 from .auth import REMEMBER_SECONDS, TRIES, LockOut, SessionStore, password_ok
@@ -219,11 +219,12 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
 
     # -- the Catalogue --
     @app.get("/")
-    def show_catalogue(request: Request, kind: str = "", id: str = "", channel: str = "", line: str = ""):
+    def show_catalogue(request: Request, kind: str = "", id: str = "", channel: str = "", line: str = "",
+                       all: str = ""):
         checker.check_stale()                 # old or missing results: checked in the background
         ctx = catalogue.context(backend, checker, prefs, downloads, kind[:20], id[:60], channel[:20],
-                                line[:40], clock)
-        ctx.update(picked=bool(id), footer=downloadview.footer(downloads), exec_hint=exec_hint())
+                                line[:40], clock, show=all[:20])
+        ctx.update(picked=bool(id) or bool(ctx["many"]), footer=downloadview.footer(downloads), exec_hint=exec_hint())
         if request.headers.get("hx-request"):     # the page refreshing itself (checks, downloads)
             return templates.TemplateResponse(request, "_catalogue.html", ctx)
         return page(request, "catalogue.html", title="Catalogue", active="/", **ctx)
@@ -307,7 +308,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
             return refused
         follow.unfollow(backend, eid)
         activity.add(f"{backend.entries[eid]['name']}: no longer followed (its files stay)", log=False)
-        return RedirectResponse(f"/?kind={backend.entries[eid]['kind']}", status_code=303)
+        return RedirectResponse(f"/?kind={tab_of(backend.entries[eid])}", status_code=303)
 
     # -- downloads --
 

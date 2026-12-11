@@ -8,8 +8,10 @@
     settings["follow"][id]     {"channels": [...], "editions": [...], "lines": None | [...]}
     settings["keep"]["id/line"]  a line's own keep count (None = every old version)
 
-The page is one form for every system of every kind; `save` reads it back. A system whose
-follow box isn't ticked is unfollowed (its files stay, and so do its keep counts).
+The page is one form for every system of every tab (Linux, BSD, Tools, Appliances), a table
+with a column for each choice; `save` reads it back. A system whose follow box isn't ticked is
+unfollowed (its files stay, and so do its keep counts). A row's Keep menu sets the count of every
+one of its release lines at once; "Per line" leaves them to the selects under it.
 """
 
 from __future__ import annotations
@@ -18,9 +20,11 @@ from dataclasses import dataclass, field
 
 from ostracker import tracker as T
 
+from .backend import tab_of
 from .catalogue import CHANNEL_NAMES, CPU_NAMES, Tag, _has_new, _newest, human
 
 SHOWN_EDITIONS = 4           # editions shown before "+N more"
+MIXED = "mixed"              # a row's Keep menu when its lines keep different counts
 KEEP_CHOICES = ["0", "1", "2", "3", "5", "10", "all"]
 
 
@@ -58,6 +62,17 @@ class Row:
     lines_text: str = ""
     size: str = ""
     status: Tag = None
+    cells: list = field(default_factory=list)       # [(channel, name, offered, ticked)], one per column
+    keep: str = "default"          # the Keep menu: "default", "all", a number, or MIXED
+
+    @property
+    def chips(self):
+        """The ticked editions' names (the main edition when none is chosen)."""
+        return [name for _, name, on in self.editions if on] or [self.main_edition]
+
+    @property
+    def numbered(self):
+        return [l for l in self.lines if not l.rolling]
 
     @property
     def shown(self):
@@ -103,11 +118,18 @@ def _status(result, followed):
     return Tag("Up to date", "muted")
 
 
-def rows(backend, checker, settings, kind):
-    """The rows of one kind, in its sections."""
+def columns(backend, tab):
+    """The channel columns of a tab: the channels its systems have, in OS Tracker's order."""
+    have = {c for e in backend.entries.values() if tab_of(e) == tab for c in e["channels"]}
+    return [(c, CHANNEL_NAMES.get(c, c)) for c in T.CHANNELS if c in have]
+
+
+def rows(backend, checker, settings, tab):
+    """The rows of one tab, in its sections."""
     out = []
+    cols = columns(backend, tab)
     for eid, e in sorted(backend.entries.items(), key=lambda x: x[1]["name"].lower()):
-        if e["kind"] != kind:
+        if tab_of(e) != tab:
             continue
         follow = settings["follow"].get(eid)
         result = checker.result(eid, follow) if follow else None
@@ -124,9 +146,12 @@ def rows(backend, checker, settings, kind):
             key = f"{eid}/{ln}"
             keep = keep_value(settings["keep"][key]) if key in settings["keep"] else "default"
             row.lines.append(Line(ln, lines is None or ln in lines, keep, ln in T.CHANNELS))
-        numbered = [l for l in row.lines if not l.rolling]
+        keeps = {l.keep for l in row.lines}
+        row.keep = keeps.pop() if len(keeps) == 1 else (MIXED if keeps else "default")
+        row.cells = [(c, name, c in e["channels"], c in chosen) for c, name in cols]
+        numbered = row.numbered
         if not numbered:
-            row.lines_text = "Newest" if "stable" in chosen else ""
+            row.lines_text = "Newest" if "stable" in chosen else "Rolling"
         elif lines is None:
             row.lines_text = "Every supported line"
         else:
@@ -145,11 +170,13 @@ def rows(backend, checker, settings, kind):
 
 
 def context(backend, checker, kind=""):
+    """`kind` is the tab shown first (backend.tabs())."""
     settings = backend.os_settings()
-    kinds = backend.kinds()
-    if kind not in dict(kinds):
-        kind = kinds[0][0] if kinds else "linux"
-    panels = [(k, name, rows(backend, checker, settings, k)) for k, name in kinds]
+    tabs = backend.tabs()
+    if kind not in dict(tabs):
+        kind = tabs[0][0] if tabs else "linux"
+    panels = [(k, name, rows(backend, checker, settings, k)) for k, name in tabs]
+    cols = {k: columns(backend, k) for k, _ in tabs}
     counts = {k: (sum(r.followed for _, rs in secs for r in rs), sum(len(rs) for _, rs in secs))
               for k, _, secs in panels}
     keep_default = settings.get("keep_default")
@@ -158,7 +185,7 @@ def context(backend, checker, kind=""):
         choices.insert(-1, keep_value(keep_default))
     line_choices = [("default", f"Default ({keep_label(keep_default).lower()})")] + \
         [(c, keep_label(c)) for c in KEEP_CHOICES]
-    return dict(kind=kind, panels=panels, counts=counts,
+    return dict(kind=kind, panels=panels, counts=counts, columns=cols,
                 followed=sum(f for f, _ in counts.values()), total=len(backend.entries),
                 cpus=[(c, CPU_NAMES.get(c, c), c in settings["cpu"]) for c in T.CPU_TYPES],
                 keep_default=keep_value(keep_default),
@@ -220,6 +247,9 @@ def save(backend, form):
         if eid not in backend.entries or "/" not in key:
             continue
         value = form.get(name)
+        row = form.get(f"keeprow:{eid}", MIXED)       # the row's menu, for every one of its lines
+        if row != MIXED:
+            value = row
         if value == "default":
             settings["keep"].pop(key, None)
         elif value == "all":

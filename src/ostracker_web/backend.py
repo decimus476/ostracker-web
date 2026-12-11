@@ -17,6 +17,15 @@ from pathlib import Path
 from ostracker import tracker as T
 
 
+OWN_TABS = ("tools", "appliances")       # sections with a tab of their own, whatever their kind
+
+
+def tab_of(entry) -> str:
+    """The tab a system is listed in: "tools" / "appliances", else its kind ("linux", "bsd"...).
+    Only how the pages group systems: their folders are still by kind."""
+    return entry["section"] if entry["section"] in OWN_TABS else entry["kind"]
+
+
 @dataclass
 class LineOnDisk:
     """One release line's folder: what the manifest says and what its _archive holds."""
@@ -83,6 +92,13 @@ class Backend:
         """[(kind, name)] that have systems in the list, in OS Tracker's order."""
         present = {e["kind"] for e in self.entries.values()}
         return [(k, name) for k, name in T.KINDS.items() if k in present]
+
+    def tabs(self):
+        """[(tab, name)] for the Catalogue's and the Follow page's tabs: a kind's distributions
+        (Linux, BSD...), then Tools and Appliances of every kind. Only tabs with systems."""
+        present = {tab_of(e) for e in self.entries.values()}
+        return ([(k, name) for k, name in T.KINDS.items() if k in present]
+                + [(s, T.SECTIONS[s]) for s in OWN_TABS if s in present])
 
     # -- the collection --
     def folder(self, eid, settings=None) -> Path:
