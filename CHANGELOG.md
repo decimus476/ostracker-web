@@ -2,6 +2,12 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
+## 0.2.1 (2026-12-12)
+
+- Built on OS Tracker 0.5.1: Newest never goes back to an older release. Before, it could
+  download a whole older release when the one you have was briefly missing from its mirror, or
+  when you added an edition only an older release has; now it stays on the release you have.
+
 ## 0.2.0 (2026-12-11)
 
 - Follow: a **Newest** box before each system's releases (issue #1). It follows the newest
