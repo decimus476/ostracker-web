@@ -4,6 +4,8 @@ What's new in each version of ostracker-web (OS Tracker in the browser).
 
 ## Unreleased
 
+- Built on OS Tracker 0.6.1: Pause, Cancel and Remove stop a download at once on systems with
+  mirrors, instead of starting it again on another server.
 - Follow: a NOT VERIFIED system (SteamOS) can be followed without JavaScript, with a tick box
   that confirms it.
 - Settings: a minimum download speed of 0 turns it off however it's written (`0.0`, `00`).
