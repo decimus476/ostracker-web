@@ -2,6 +2,12 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
+## Unreleased
+
+- Built on OS Tracker 0.6.2: an old version that can't be removed (another program, such as
+  iVentoy or a VM, still has one of its files open) no longer fails the update or makes it
+  download the new one again. It's left for the next run, and Activity says so.
+
 ## 0.3.1 (2026-12-15)
 
 - Built on OS Tracker 0.6.1: Pause, Cancel and Remove stop a download at once on systems with
