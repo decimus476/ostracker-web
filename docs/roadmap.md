@@ -123,12 +123,13 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
 Notifications (Apprise / ntfy), a base-path setting, more than one user, sign-in through an
 identity provider. A light theme if someone asks for it.
 
-## Next
+## Next: 0.3.0 (with OS Tracker 0.6.0; the image moves to `ostracker:0.6.0` once it's out)
 
 - [x] **Release tick boxes start unticked** (asked for on December 11, 2026; done December
-      15): a system not followed yet has none ticked; saving it with none ticked asks for one.
-      OS Tracker's `follow` without `--line` asks too (its 0.5.0).
-- [x] **Mirrors** (December 15, 2026, OS Tracker 0.5.0, its issue #3): Settings has the mode
+      15): a system not followed yet has none ticked, Newest included (and ticking Newest there
+      unticks nothing); saving it with none ticked asks for one.
+      OS Tracker's `follow` without `--line` asks too (its 0.6.0).
+- [x] **Mirrors** (December 15, 2026, OS Tracker 0.6.0, its issue #3): Settings has the mode
       (Official, the default; Region with its continent; GeoIP; Time zone; Manual: `mirror_mode`,
       `mirror_region`) and the minimum download speed (`mirror_min_speed`, with your recent
       speed and advice); the Follow page's Mirrors pop-up (`/mirrors/<id>`, a
@@ -165,7 +166,7 @@ identity provider. A light theme if someone asks for it.
         hint names the server's user (`docker exec -u PUID:PGID`), so settings.json stays
         the server's. Noticed: when a download stops (pause, cancel, failure), OS Tracker's
         `run()` still saves that release's checksum files beside the old images (its command
-        line does the same). Fixed in OS Tracker 0.5.0 (December 15, 2026): checksum files are
+        line does the same). Fixed in OS Tracker 0.6.0 (December 15, 2026): checksum files are
         saved only with an image they cover.
   - [x] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
         `settings.json`. One form for every kind (tabs, a filter, a save bar with a count of

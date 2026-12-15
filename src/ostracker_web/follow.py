@@ -180,7 +180,9 @@ def rows(backend, checker, settings, tab):
         row.mirrors = bool(T.entry_mirrors(e))
         row.unverified = mirrorpage.unverified_note(e)
         lines = (follow or {}).get("lines")
-        row.lines_all = row.all_ticked = lines is None
+        row.lines_all = lines is None
+        # ticking Newest unticks "every release" once: only on a row that follows every release
+        row.all_ticked = follow is not None and lines is None
         row.newest = T.NEWEST in (lines or [])
         # Tick boxes only with end-of-life dates (Ubuntu 24.04, Debian 13): without them a
         # "release line" is often just the version (Tails 7.3), and ticking it would stop the

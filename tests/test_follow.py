@@ -77,6 +77,8 @@ class FollowTest(Case):
         self.assertIn('name="line:fedora" value="13">', cell)
         self.assertIn('name="line:fedora" value="12">', cell)
         self.assertNotIn("fedora", T.load_settings()["follow"])        # looking doesn't follow it
+        self.assertNotIn("data-newest-clears", cell)                    # not followed: nothing to clear
+        self.assertIn('name="line:fedora" value="newest">', cell)       # Newest offered, not ticked
         self.assertIn('name="line:fedora" value="12"', self.client.get("/follow").text)   # kept
         self.assertEqual(self.client.get("/follow/lines/nope").status_code, 404)
         r = self.save(follow=["debian", "fedora"], **{"lines:fedora": "some"})
