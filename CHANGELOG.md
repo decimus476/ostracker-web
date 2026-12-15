@@ -2,7 +2,7 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
-## Unreleased
+## 0.3.1 (2026-12-15)
 
 - Built on OS Tracker 0.6.1: Pause, Cancel and Remove stop a download at once on systems with
   mirrors, instead of starting it again on another server.
