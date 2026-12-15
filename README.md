@@ -30,6 +30,11 @@ versions. A normal web page, on your phone too.
   like, for each system or per release; releases past their end of life keep their last files.
 - **Files**: everything in the collection, with **Verify all** (every file against the checksum
   recorded when it was downloaded), **Trim now** and **Delete**.
+- **Mirrors**: images come from each project's own address by default. In Settings you can
+  have them come from the fastest of the project's official mirrors instead: in a region you
+  choose, near you (GeoIP or your time zone), or picked by hand per system (Show mirrors on the
+  Follow page, ranked by measured speed). A download that crawls below a speed you set moves to
+  another server. Checksum files and signatures always come from the official server.
 - **A daily schedule** checks and updates everything you follow, without cron.
 - **OS Tracker's command line** is in the same container, sharing the settings.
 
@@ -39,7 +44,8 @@ and openssl for the signature checks.
 ## Screenshots
 
 **Follow**: one table per tab, with a column for each choice: follow, channels, editions,
-releases (tick the ones you want, or Newest) and how many old versions to keep.
+releases (tick the ones you want, or Newest), the system's mirrors and how many old versions to
+keep.
 
 ![The Follow page: the defaults (CPU types, keep releases past end of life), the Linux, BSD, Tools and Appliances tabs, then a table of systems with follow ticks, channel ticks, editions, releases, keep and size each run](docs/screenshots/follow.png)
 
@@ -47,8 +53,8 @@ releases (tick the ones you want, or Newest) and how many old versions to keep.
 
 ![The Files page: the last verify's result, a filter, and each system's files with version, size, date and check](docs/screenshots/files.png)
 
-**Settings**: the schedule, disk space, the signature checkers in the image, folders, the GitHub
-token and the theme.
+**Settings**: the schedule, disk space, the signature checkers in the image, folders, where
+images come from (mirrors), the GitHub token and the theme.
 
 ![The Settings page: Schedule, Disk space, Signature checks, Folders, GitHub token and Appearance cards](docs/screenshots/settings.png)
 
@@ -124,7 +130,8 @@ docker run -d --name ostracker-web -p 8356:8356 \
 3. In the **Catalogue**, each system's newest releases are checked in the background. **Update
    all** shows what it will download, then downloads it; **Downloads** shows the progress.
 4. **Settings**: switch the **daily schedule** on, and choose whether it trims old versions
-   after each run.
+   after each run. Under **Mirrors**, choose where images come from (each project's own
+   address unless you change it).
 
 ## Already using OS Tracker's container?
 

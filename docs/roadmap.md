@@ -123,7 +123,7 @@ Tracker's chosen "Catalogue" design (its roadmap: "App design").
 Notifications (Apprise / ntfy), a base-path setting, more than one user, sign-in through an
 identity provider. A light theme if someone asks for it.
 
-## Next: 0.3.0 (with OS Tracker 0.6.0; the image moves to `ostracker:0.6.0` once it's out)
+## Next: 0.3.0 (with OS Tracker 0.6.0; the image is built on `ostracker:0.6.0`)
 
 - [x] **Release tick boxes start unticked** (asked for on December 11, 2026; done December
       15): a system not followed yet has none ticked, Newest included (and ticking Newest there
