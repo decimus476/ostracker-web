@@ -3,7 +3,7 @@
       <div class="head">
         <div class="title">
           <{{ h }}>{{ d.name }}</{{ h }}>
-          <div class="small muted">{% if d.home %}<a href="{{ d.home }}" target="_blank" rel="noopener noreferrer">{{ d.home_host }}</a>{% endif %}{% if d.key %} · signed by <span class="m raw">{{ d.key }}</span>{% endif %}</div>
+          <div class="small muted">{% if d.home %}<a href="{{ d.home }}" target="_blank" rel="noopener noreferrer">{{ d.home_host }}</a>{% endif %}{% if d.key %} · signed by <span class="m raw">{{ d.key }}</span>{% endif %}{% if d.unverified %} · <span class="tag bad" title="No published checksum">NOT VERIFIED</span> <a href="/official/{{ d.eid }}" data-dialog>Official download</a>{% endif %}</div>
         </div>
         <div class="grow"></div>
         {% if d.channels %}
@@ -11,6 +11,7 @@
           {% for name, href, on in d.channels %}<a href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
         </nav>
         {% endif %}
+        {% if d.mirror %}<a class="b" href="/mirrors/{{ d.eid }}" data-dialog title="In use: {{ d.mirror }}">Mirrors <span class="m raw small muted">{{ d.mirror }}</span></a>{% endif %}
         <a class="b" href="/files?id={{ d.eid|urlencode }}">Files</a>
         {% if d.notes_href %}<a class="b" href="{{ d.notes_href }}">Notes</a>{% endif %}
         <form method="post" action="/unfollow/{{ d.eid }}"><button class="b" title="Its files stay where they are">Unfollow</button></form>

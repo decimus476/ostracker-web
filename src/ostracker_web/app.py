@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 from ostracker import tracker as T
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from . import __version__, catalogue, downloadview, filespage, follow, notes, schedule, settingspage
+from . import __version__, catalogue, downloadview, filespage, follow, mirrorpage, notes, schedule, settingspage
 from .activity import ActivityLog, Tee
 from .backend import Backend, tab_of
 from .jobs import Downloads
@@ -107,9 +107,11 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     checker = Checker(backend, settings.web_dir / "releases.json", clock)
     activity = ActivityLog(clock)
     downloads = Downloads(backend, checker, activity, clock)
+    speeds = mirrorpage.Speeds(backend)
     verifier = filespage.Verifier(backend, settings.web_dir / "verify.json", activity, clock)
     sched = schedule.Schedule(backend, checker, downloads, activity, prefs, clock)
     token = settingspage.Token()
+    app.state.speeds = speeds
     app.state.settings, app.state.sessions, app.state.lockout, app.state.prefs = \
         settings, sessions, lockout, prefs
     app.state.backend, app.state.checker = backend, checker
@@ -279,6 +281,50 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
     def followed_or_404(eid):
         return None if eid in backend.followed() else PlainTextResponse(
             "You don't follow that system.", status_code=404)
+
+    # -- the Mirrors pop-up (Follow and Catalogue) and a NOT VERIFIED system's official address --
+    def mirrors_view(request: Request, eid: str, part: bool, error: str = "", status: int = 200):
+        ctx = mirrorpage.context(backend, speeds, eid)
+        if ctx is None:
+            return PlainTextResponse("That system has no mirrors.", status_code=404)
+        ctx.update(error_text=error, back=back_to(request))
+        if part:
+            return templates.TemplateResponse(request, "_mirrors.html", {"m": ctx}, status_code=status)
+        return page(request, "mirrors.html", status=status, title=f"{ctx['name']} mirrors", active="/follow", m=ctx)
+
+    @app.get("/mirrors/{eid}")
+    def show_mirrors(request: Request, eid: str, part: str = ""):
+        return mirrors_view(request, eid, part == "1")
+
+    @app.post("/mirrors/{eid}/check")
+    async def check_mirrors(request: Request, eid: str):
+        form = await request.form()
+        speeds.start(eid)
+        if form.get("part") == "1":
+            return mirrors_view(request, eid, True)
+        return RedirectResponse(f"/mirrors/{eid}", status_code=303)
+
+    @app.post("/mirrors/{eid}/pick")
+    async def pick_mirror(request: Request, eid: str):
+        form = await request.form()
+        part = form.get("part") == "1"
+        try:
+            name = mirrorpage.pick(backend, eid, str(form.get("mirror", ""))[:200])
+        except mirrorpage.FormError as e:
+            return mirrors_view(request, eid, part, error=str(e), status=400)
+        activity.add(f"{name}: mirror picked: {form.get('mirror')}", log=False)
+        if part:
+            return mirrors_view(request, eid, True)
+        return RedirectResponse(f"/mirrors/{eid}", status_code=303)
+
+    @app.get("/official/{eid}")
+    def show_official(request: Request, eid: str, part: str = ""):
+        ctx = mirrorpage.official(backend, eid)
+        if ctx is None:
+            return PlainTextResponse("No such system.", status_code=404)
+        if part == "1":
+            return templates.TemplateResponse(request, "_official.html", {"o": ctx})
+        return page(request, "official.html", title=f"{ctx['name']}: official download", active="/follow", o=ctx)
 
     # -- the Follow page --
     @app.get("/follow")
@@ -556,6 +602,7 @@ def create_app(settings, clock=time.time, background=False, entries=None) -> Fas
                     tz_name=tz_name, tz_set=tz_set, disk=settingspage.disk(backend),
                     trims=filespage.trim_preview(backend, backend.os_settings()),
                     programs=settingspage.signature_programs(), folders=settingspage.folders(backend),
+                    mirrors=settingspage.mirrors(backend),
                     token_env=token.from_env(), token_saved=token.saved(), token_result=token.result,
                     token_checking=token.checking, token_url=T.token_create_url(), token_env_name=T.TOKEN_ENV,
                     about=settingspage.about(backend), signed_in=current_user(request))

@@ -2,6 +2,25 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
+## Unreleased
+
+- Follow: a system you haven't followed yet has none of its releases ticked, Newest included;
+  tick the ones you want (saving it with none ticked asks for one).
+- Mirrors. Settings chooses where images come from: Official (the default: each project's
+  own address), Region (the fastest mirror in a region you choose), GeoIP or Time zone (the
+  fastest mirror near you) or Manual (you pick per system; without a pick, the official
+  server). It also takes a minimum download speed: a download that crawls below it moves to
+  the fastest other server, and if none is fast enough it finishes from the fastest one found,
+  so it never stops; the page shows your recent download speed and suggests a setting. On the
+  Follow page, Mirrors opens a pop-up with a system's mirrors grouped by continent, your region
+  first, fastest first, with their countries; speeds are measured in the background, and Check
+  again measures them now. On the Catalogue, Mirrors shows the mirror in use. Needs OS Tracker
+  0.6.0.
+- SteamOS is marked NOT VERIFIED (Valve publishes no checksum): following it asks first, and
+  Official download opens a window with Valve's download address.
+- A paused, cancelled or failed download no longer leaves the new release's checksum files
+  beside the old images (OS Tracker 0.6.0's fix).
+
 ## 0.2.1 (2026-12-12)
 
 - Built on OS Tracker 0.5.1: Newest never goes back to an older release. Before, it could

@@ -250,4 +250,65 @@
     var form = e.target.closest("[data-files-filter]");
     if (form && e.target.name === "sort") form.submit();
   });
+  // Pop-ups (Mirrors, Official download): a link with data-dialog opens its page's part in the
+  // <dialog>; forms inside it post and redraw it. Without JavaScript the link is a page.
+  var pop = document.querySelector("[data-pop]");
+  var popPoll = null;
+  function withPart(url) { return url + (url.indexOf("?") === -1 ? "?" : "&") + "part=1"; }
+  function showPop(html, url) {
+    var body = pop.querySelector("[data-pop-body]");
+    body.innerHTML = html;
+    pop.setAttribute("data-url", url);
+    if (!pop.open) pop.showModal();
+    clearTimeout(popPoll);
+    if (body.querySelector("[data-measuring]")) {          // speeds being measured: look again
+      popPoll = setTimeout(function () { if (pop.open) openPop(url); }, 2000);
+    }
+  }
+  function openPop(url) {
+    fetch(withPart(url), { credentials: "same-origin" })
+      .then(function (r) { return r.text(); })
+      .then(function (html) { showPop(html, url); })
+      .catch(function () { location.href = url; });
+  }
+  if (pop) {
+    document.addEventListener("click", function (e) {
+      var link = e.target.closest("a[data-dialog]");
+      if (link) { e.preventDefault(); openPop(link.getAttribute("href")); return; }
+      if (e.target.closest("[data-pop-close]")) pop.close();
+    });
+    pop.addEventListener("close", function () {
+      clearTimeout(popPoll);
+      if (document.getElementById("catalogue")) redrawCatalogue();     // the mirror in use may have changed
+    });
+    pop.addEventListener("submit", function (e) {
+      var form = e.target.closest("[data-pop-form]");
+      if (!form) return;
+      e.preventDefault();
+      var data = new FormData(form);
+      data.append("part", "1");
+      fetch(form.getAttribute("action"), { method: "POST", body: data, credentials: "same-origin" })
+        .then(function (r) { return r.text(); })
+        .then(function (html) { showPop(html, pop.getAttribute("data-url")); });
+    });
+  }
+
+  // Following a NOT VERIFIED system (SteamOS) asks first; the answer goes with the form
+  document.addEventListener("change", function (e) {
+    var box = e.target;
+    if (!box.matches("input.follow[data-unverified]")) return;
+    var form = box.form, eid = box.value;
+    var ok = form.querySelector('input[name="unverified_ok"][value="' + eid + '"]');
+    if (!box.checked) { if (ok) ok.remove(); return; }
+    if (window.confirm(box.getAttribute("data-unverified"))) {
+      if (!ok) {
+        ok = document.createElement("input");
+        ok.type = "hidden"; ok.name = "unverified_ok"; ok.value = eid;
+        form.appendChild(ok);
+      }
+    } else {
+      box.checked = false;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
 })();

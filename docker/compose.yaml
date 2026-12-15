@@ -17,5 +17,5 @@ services:
       # OSTRACKER_WEB_TRUSTED_PROXIES: "172.18.0.0/16"  # only behind a reverse proxy (README)
       PUID: "1000"                     # your user and group (id -u / id -g)
       PGID: "1000"
-      TZ: "Europe/London"              # for the daily schedule
+      TZ: "Europe/London"              # for the daily schedule, and the mirrors near you
     restart: unless-stopped

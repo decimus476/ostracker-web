@@ -331,3 +331,20 @@ tr.sys:has(input.follow:checked) > th { font-weight: 600; }
   footer.current form, footer.current > .muted { display: none; }
 }
 .lines .none { color: var(--muted); }
+
+/* Pop-ups: Mirrors (Follow, Catalogue) and a NOT VERIFIED system's official download */
+dialog.pop { background: var(--side); color: var(--fg); border: 1px solid var(--line); padding: 0;
+  width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 48px); }
+dialog.pop::backdrop { background: var(--bg); opacity: .7; }
+dialog.pop .pophead { display: flex; justify-content: flex-end; padding: 8px 8px 0; position: sticky; top: 0; background: var(--side); }
+dialog.pop [data-pop-body] { padding: 0 20px 20px; }
+.mirrors h2, .official h2 { margin: 0 0 8px; }
+.mirrors h3 { margin: 14px 0 4px; color: var(--muted); text-transform: var(--cap); }
+.mirrors .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0; }
+.mirrors .mlist { max-height: 50vh; overflow: auto; border: 1px solid var(--line); padding: 4px 10px; margin: 8px 0 12px; }
+.mirrors .mrow { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.mirrors .mrow:last-child { border-bottom: 0; }
+.mirrors .mrow .grow { flex: 1; overflow-wrap: anywhere; }
+.mirrors .mrow.dim { opacity: .6; }
+.official p { overflow-wrap: anywhere; }
+.narrowinput { width: 6em; }

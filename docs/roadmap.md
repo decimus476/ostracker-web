@@ -125,11 +125,21 @@ identity provider. A light theme if someone asks for it.
 
 ## Next
 
-- [ ] **Release tick boxes start unticked** (asked for on December 11, 2026): on the Follow
-      page, a system's boxes under Releases aren't ticked for you when you follow it (today,
-      looking its releases up ticks every supported one). You tick the ones you want; saving a
-      followed system with none ticked already asks for one. OS Tracker's `follow` without
-      `--line` would match (an idea in its roadmap).
+- [x] **Release tick boxes start unticked** (asked for on December 11, 2026; done December
+      15): a system not followed yet has none ticked; saving it with none ticked asks for one.
+      OS Tracker's `follow` without `--line` asks too (its 0.5.0).
+- [x] **Mirrors** (December 15, 2026, OS Tracker 0.5.0, its issue #3): Settings has the mode
+      (Official, the default; Region with its continent; GeoIP; Time zone; Manual: `mirror_mode`,
+      `mirror_region`) and the minimum download speed (`mirror_min_speed`, with your recent
+      speed and advice); the Follow page's Mirrors pop-up (`/mirrors/<id>`, a
+      `<dialog>` filled by app.js, a page of its own without JavaScript) lists a system's mirrors
+      by continent, your region first, fastest first, with their countries, and saves your pick
+      (`mirror`); speeds are measured in the background (`mirrorpage.Speeds`, when the pop-up
+      opens and they're older than a day, or Check again). The Catalogue's Mirrors button shows
+      the mirror in use. Pages never go online for the location.
+- [x] **SteamOS, NOT VERIFIED** (December 15, 2026): its tag on the Follow and Catalogue pages,
+      a confirmation when ticking it (the answer goes with the form as `unverified_ok`; saving
+      refuses a new NOT VERIFIED follow without it), and Official download (`/official/<id>`).
 
 ## Work, in order
 
@@ -155,7 +165,8 @@ identity provider. A light theme if someone asks for it.
         hint names the server's user (`docker exec -u PUID:PGID`), so settings.json stays
         the server's. Noticed: when a download stops (pause, cancel, failure), OS Tracker's
         `run()` still saves that release's checksum files beside the old images (its command
-        line does the same); worth a look in OS Tracker.
+        line does the same). Fixed in OS Tracker 0.5.0 (December 15, 2026): checksum files are
+        saved only with an image they cover.
   - [x] **4. Follow:** channels, editions, lines, CPU types, keep counts, saved to
         `settings.json`. One form for every kind (tabs, a filter, a save bar with a count of
         unsaved changes, Undo); what changed is checked again after Save; Unfollow on the

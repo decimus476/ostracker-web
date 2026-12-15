@@ -6,6 +6,8 @@
     disk(...)        current / older / free space
     signature_programs()  sqv, gpg, signify, openssl: which the image has
     folders(...)     each kind's folder; change_folder() moves it as `ostracker folder --kind`
+    mirrors(...)     how mirrors are chosen (OS Tracker's settings.json `mirror_mode`, as
+                     `ostracker mirror mode`); picks per system are on the Follow page
     Token            the GitHub token (OS Tracker's github_token.txt, or the container's
                      OSTRACKER_GITHUB_TOKEN), and GitHub's answer to it
 """
@@ -48,9 +50,59 @@ def save(backend, prefs, form):
     if theme not in dict(THEMES):
         raise FormError("Choose a theme.")
     new = {"on": form.get("schedule_on") == "on", "time": when, "trim": form.get("trim") == "on"}
+    os_settings = _read_mirrors(backend, form)
     old = schedule.choices(prefs.read())
     prefs.save(schedule=new, theme=theme)        # keep counts are each system's, on the Follow page
+    if os_settings is not None:
+        T.save_settings(os_settings)
     return new != old
+
+
+# -- mirrors --
+
+def mirrors(backend):
+    """The Mirrors section: the mode, the region, the minimum speed, where you are (without
+    going online) and your recent download speed."""
+    settings = backend.os_settings()
+    mode = T.mirror_mode(settings)
+    place = T.find_location(settings, online=False)
+    limit = T.min_speed(settings)
+    typical = T.typical_download_speed()
+    return dict(mode=mode, place=place, region=T.mirror_region(settings),
+                regions=[(k, v) for k, v in T.CONTINENTS.items() if k != "AN"],
+                min_speed=f"{limit / 1e6:g}" if limit else "",
+                typical=f"{typical / 1e6:.1f}" if typical else "",
+                window=T.SLOW_WINDOW, switches=T.SLOW_SWITCHES,
+                count=sum(1 for e in backend.entries.values() if T.entry_mirrors(e)))
+
+
+def _read_mirrors(backend, form):
+    """OS Tracker's settings with the Mirrors choices, or None if the form has none (FormError
+    if one is wrong)."""
+    mode = form.get("mirror_mode")
+    if mode is None:
+        return None
+    if mode not in T.MODES:
+        raise FormError("Choose how mirrors are chosen.")
+    settings = backend.os_settings()
+    if mode == "region":
+        region = str(form.get("mirror_region", "")).upper()
+        if region not in T.CONTINENTS:
+            raise FormError("Choose a region for the mirrors.")
+        settings["mirror_region"] = region
+    speed = str(form.get("mirror_min_speed", "")).strip()
+    if speed in ("", "0"):
+        settings["mirror_min_speed"] = None
+    else:
+        try:
+            value = float(speed)
+        except ValueError:
+            value = -1
+        if not 0 < value <= 10_000:
+            raise FormError("Give the minimum download speed in MB/s (like 2 or 0.5), or leave it empty.")
+        settings["mirror_min_speed"] = value
+    settings["mirror_mode"] = mode
+    return settings
 
 
 # -- disk space --

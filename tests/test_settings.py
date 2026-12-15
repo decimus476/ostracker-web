@@ -84,6 +84,26 @@ class SaveTest(SettingsCase):
             self.assertIn("Nothing was saved", r.text)
         self.assertFalse((self.settings.web_dir / "webui.json").exists())
 
+    def test_mirrors(self):
+        text = self.client.get("/settings").text
+        self.assertIn(">Mirrors</h2>", text)
+        self.assertIn('name="mirror_mode" value="official" form="settings-form" checked', text)   # the default
+        self.assertIn('placeholder="off"', text)
+        self.assertEqual(self.save(mirror_mode="region", mirror_region="NA", mirror_min_speed="2").status_code, 303)
+        s = T.load_settings()
+        self.assertEqual((s["mirror_mode"], s["mirror_region"], s["mirror_min_speed"]), ("region", "NA", 2.0))
+        text = self.client.get("/settings").text
+        self.assertIn('<option value="NA" selected>North America</option>', text)
+        self.assertIn('value="2"', text)
+        T.record_download_speed(12_300_000)
+        self.assertIn("about <span class=\"m\">12.3 MB/s</span>", self.client.get("/settings").text)
+        self.save(mirror_mode="manual", mirror_min_speed="")
+        self.assertIsNone(T.load_settings()["mirror_min_speed"])
+        for bad in ({"mirror_mode": "nearest"}, {"mirror_mode": "region", "mirror_region": "XX"},
+                    {"mirror_mode": "manual", "mirror_min_speed": "fast"}):
+            self.assertEqual(self.save(**bad).status_code, 400, bad)
+        self.assertEqual(T.load_settings()["mirror_mode"], "manual")              # nothing saved
+
     def test_needs_origin(self):
         for url in ("/settings", "/settings/run", "/settings/token", "/settings/token/remove",
                     "/settings/folder/linux"):

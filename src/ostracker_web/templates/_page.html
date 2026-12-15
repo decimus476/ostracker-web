@@ -18,6 +18,10 @@
 <div class="page">
 {% block page %}{% endblock %}
 </div>
+<dialog class="pop" data-pop aria-label="Details">
+  <div class="pophead"><button type="button" class="b small" data-pop-close>Close</button></div>
+  <div data-pop-body></div>
+</dialog>
 <nav class="tabbar" aria-label="Pages">
   {% for href, name in pages %}
   <a href="{{ href }}"{% if href == active %} aria-current="page"{% endif %}>{{ name }}{% if href == "/downloads" %} <span class="m accent count" data-jobs-count>{{ jobs_count or "" }}</span>{% endif %}</a>

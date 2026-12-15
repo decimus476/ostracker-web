@@ -74,7 +74,7 @@ Two themes, Catalogue dark and Terminal, and a layout for phones.
 | `OSTRACKER_WEB_TRUSTED_PROXIES` | only behind a reverse proxy: see [Reverse proxy](#reverse-proxy) |
 | `PUID`, `PGID` | the user and group the files are written as (default 1000:1000; Unraid 99:100) |
 | `UMASK` | permissions of new files (default 022; Unraid 000) |
-| `TZ` | your time zone, e.g. `Europe/London`, for the daily schedule (Unraid sets it for you) |
+| `TZ` | your time zone, e.g. `Europe/London`, for the daily schedule and the mirrors near you in Time zone mode (Unraid sets it for you) |
 | `OSTRACKER_WEB_PORT` | the port inside the container (default 8356; usually you change the published port instead) |
 | `OSTRACKER_WEB_AUTH` | `off` turns sign-in off. Only if every way to the page goes through something else that asks for a password: anyone who can reach the port itself gets straight in. |
 

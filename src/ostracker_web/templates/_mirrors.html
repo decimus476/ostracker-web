@@ -1,0 +1,27 @@
+{#- The Mirrors pop-up (Follow and Catalogue), also the body of /mirrors/<id> without JavaScript -#}
+<div class="mirrors" data-mirrors="{{ m.eid }}"{% if m.measuring %} data-measuring{% endif %}>
+  <h2>{{ m.name }} mirrors</h2>
+  <p class="small">In use: <span class="m raw">{{ m.in_use or "not chosen yet" }}</span> <span class="muted">({{ m.how }}; mirrors: {{ m.mode_name }})</span></p>
+  {% if m.error_text %}<div class="banner bad" role="alert">{{ m.error_text }}</div>{% endif %}
+  <p class="small muted">{% if m.manual %}Pick where {{ m.name }}'s images come from.{% else %}{{ m.mode_says }} Picks here are used in Manual mode (<a href="/settings#mirrors">Settings</a>).{% endif %}
+    Checksum files and signatures always come from the official server.</p>
+  <div class="row small muted">
+    {% if m.measuring %}<span role="status">Measuring speeds…</span>
+    {% elif m.error %}<span class="bad">Couldn't measure: {{ m.error }}</span>
+    {% elif m.when %}<span>Speeds from {{ m.when }}{% if m.file %}, asking for <span class="m raw">{{ m.file }}</span>{% endif %}.</span>
+    {% else %}<span>Not measured yet.</span>{% endif %}
+    <form method="post" action="/mirrors/{{ m.eid }}/check" data-pop-form><button class="b small"{% if m.measuring %} disabled{% endif %}>Check again</button></form>
+  </div>
+  <form method="post" action="/mirrors/{{ m.eid }}/pick" data-pop-form>
+    <div class="mlist">
+      <label class="check mrow"><input type="radio" name="mirror" value="official"{% if m.pick == "official" %} checked{% endif %}> <span class="m raw grow">{{ m.official }}</span> <span class="m small muted">{{ m.official_time }}</span></label>
+      {% for continent, rows in m.groups %}
+      <h3 class="small">{{ continent }}{% if continent == m.region %} <span class="muted">(your region)</span>{% endif %}</h3>
+      {% for host, country, speed, ok in rows %}
+      <label class="check mrow{% if not ok %} dim{% endif %}"><input type="radio" name="mirror" value="{{ host }}"{% if m.pick == host %} checked{% endif %}> <span class="m raw grow">{{ host }}</span> <span class="m small muted">{{ country }}</span> <span class="m small {{ 'muted' if ok else 'bad' }}">{{ speed }}</span></label>
+      {% endfor %}
+      {% endfor %}
+    </div>
+    <div class="buttons"><button class="b small primary">Save pick</button>{% if not m.manual %}<span class="small muted">Used in Manual mode.</span>{% endif %}</div>
+  </form>
+</div>

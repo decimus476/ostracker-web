@@ -45,8 +45,10 @@
         {% if sections|length > 1 %}<tr class="group"><th colspan="{{ cols|length + 6 }}" scope="colgroup">{{ sname }}</th></tr>{% endif %}
         {% for r in rows %}
         <tr class="sys" data-name="{{ r.name|lower }}">
-          <td class="tick"><input type="checkbox" class="follow" name="follow" value="{{ r.eid }}" aria-label="Follow {{ r.name }}"{% if r.followed %} checked{% endif %}></td>
-          <th scope="row" class="name">{{ r.name }} <span class="note" data-row-note></span>{% if r.status.tone in ("accent", "bad") %} <span class="tag {{ r.status.tone }}">{{ r.status.text }}</span>{% endif %}</th>
+          <td class="tick"><input type="checkbox" class="follow" name="follow" value="{{ r.eid }}" aria-label="Follow {{ r.name }}"{% if r.followed %} checked{% endif %}{% if r.unverified and not r.followed %} data-unverified="{{ r.unverified }}"{% endif %}></td>
+          <th scope="row" class="name">{{ r.name }} <span class="note" data-row-note></span>{% if r.status.tone in ("accent", "bad") %} <span class="tag {{ r.status.tone }}">{{ r.status.text }}</span>{% endif %}
+            {% if r.unverified %}<span class="tag bad" title="No published checksum">NOT VERIFIED</span> <a class="small" href="/official/{{ r.eid }}" data-dialog>Official download</a>{% endif %}
+            {% if r.mirrors %}<a class="b small" href="/mirrors/{{ r.eid }}" data-dialog>Mirrors</a>{% endif %}</th>
           {% for c, cname, offered, on in r.cells %}
           <td class="tick" data-label="{{ cname }}">{% if not offered %}<span class="no">none</span>
             {% elif r.channels|length == 1 %}<input type="checkbox" checked disabled aria-label="{{ cname }}: the only channel of {{ r.name }}" title="The only channel"><input type="hidden" name="ch:{{ r.eid }}" value="{{ c }}">

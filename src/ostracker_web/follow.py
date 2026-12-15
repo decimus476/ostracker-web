@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 
 from ostracker import tracker as T
 
+from . import mirrorpage
 from .backend import tab_of
 from .catalogue import CHANNEL_NAMES, CPU_NAMES, Tag, _has_new, _newest, human
 
@@ -77,6 +78,8 @@ class Row:
     cells: list = field(default_factory=list)       # [(channel, name, offered, ticked)], one per column
     keep: str = "0"                # the Keep menu: "all", a number, or MIXED
     lookup: bool = False           # its release lines aren't known yet: the page can look them up
+    mirrors: bool = False          # it has official mirrors: the Mirrors button
+    unverified: str = ""           # NOT VERIFIED (SteamOS): the confirmation asked when following it
     choose: bool = True            # releases are tick boxes (only with end-of-life dates, see rows())
     newest: bool = False           # Newest is ticked
     newest_text: str = ""          # "following 14", "...13 waiting for dvd (x86-64)"; "" before a check
@@ -174,6 +177,8 @@ def rows(backend, checker, settings, tab):
                   [(c, CHANNEL_NAMES.get(c, c), c in chosen) for c in channels],
                   [(ed["id"], ed["name"], ed["id"] in editions) for ed in e["editions"]],
                   next(ed["name"] for ed in e["editions"] if ed["id"] == T.main_edition(e)))
+        row.mirrors = bool(T.entry_mirrors(e))
+        row.unverified = mirrorpage.unverified_note(e)
         lines = (follow or {}).get("lines")
         row.lines_all = row.all_ticked = lines is None
         row.newest = T.NEWEST in (lines or [])
@@ -185,7 +190,9 @@ def rows(backend, checker, settings, tab):
         for ln in _known_lines(backend, eid, follow, result):
             key = f"{eid}/{ln}"
             keep = keep_value(settings["keep"][key]) if key in settings["keep"] else own
-            row.lines.append(Line(ln, lines is None or ln in lines, keep, ln in T.CHANNELS))
+            # a system not followed yet has none ticked: you tick the releases you want
+            ticked = follow is not None and (lines is None or ln in lines)
+            row.lines.append(Line(ln, ticked, keep, ln in T.CHANNELS))
         keeps = {l.keep for l in row.lines}
         row.keep = keeps.pop() if len(keeps) == 1 else (MIXED if keeps else own)
         row.cells = [(c, name, c in e["channels"], c in chosen) for c, name in cols]
@@ -270,6 +277,11 @@ def save(backend, form):
     settings["keep_ended"] = form.get("keep_ended") == "on"
 
     ticked = set(form.getlist("follow"))
+    accepted = set(form.getlist("unverified_ok"))
+    for eid in sorted(ticked - set(settings["follow"])):
+        e = backend.entries.get(eid)
+        if e and "unverified" in e and eid not in accepted:
+            raise FormError(f"{e['name']} is NOT VERIFIED (no published checksum): confirm when you tick it to follow it.")
     for eid, e in backend.entries.items():
         if eid not in ticked:
             settings["follow"].pop(eid, None)

@@ -50,6 +50,25 @@
       </tbody></table>
     </section>
 
+    <section class="card" id="mirrors" aria-labelledby="h-mir">
+      <h2 id="h-mir">Mirrors</h2>
+      <p class="small muted">{{ mirrors.count }} systems can also download from their projects' official mirrors. Checksum files and signatures always come from the official server.</p>
+      <fieldset class="stack">
+        <legend class="small muted">Where images come from</legend>
+        <label class="check"><input type="radio" name="mirror_mode" value="official" form="settings-form"{% if mirrors.mode == "official" %} checked{% endif %}> <span><b>Official</b>: each project's own address, as always (the default)</span></label>
+        <label class="check"><input type="radio" name="mirror_mode" value="region" form="settings-form"{% if mirrors.mode == "region" %} checked{% endif %}> <span><b>Region</b>: the fastest mirror in
+          <select name="mirror_region" form="settings-form" aria-label="Region">{% for k, name in mirrors.regions %}<option value="{{ k }}"{% if k == mirrors.region %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></span></label>
+        <label class="check"><input type="radio" name="mirror_mode" value="geoip" form="settings-form"{% if mirrors.mode == "geoip" %} checked{% endif %}> <span><b>GeoIP</b>: the fastest mirror near where your internet address is (asks ipinfo.io about once a week)</span></label>
+        <label class="check"><input type="radio" name="mirror_mode" value="timezone" form="settings-form"{% if mirrors.mode == "timezone" %} checked{% endif %}> <span><b>Time zone</b>: the fastest mirror near the container's time zone (nothing is sent anywhere)</span></label>
+        <label class="check"><input type="radio" name="mirror_mode" value="manual" form="settings-form"{% if mirrors.mode == "manual" %} checked{% endif %}> <span><b>Manual</b>: you pick per system with Mirrors on the <a href="/follow">Follow</a> page; a system with no pick uses the official server</span></label>
+      </fieldset>
+      {% if mirrors.mode in ("geoip", "timezone") %}<div class="small muted">{% if mirrors.place %}Now: <span class="m">{{ "%.2f, %.2f"|format(mirrors.place[0], mirrors.place[1]) }}</span>, from {{ mirrors.place[2] }}.
+        {% elif mirrors.mode == "geoip" %}Found at the next download.{% else %}The container's time zone isn't known: set TZ in its settings. Until then, the official servers are used.{% endif %}</div>{% endif %}
+      <label class="pair">Switch servers when a download stays below
+        <input type="number" name="mirror_min_speed" min="0" max="10000" step="0.1" inputmode="decimal" value="{{ mirrors.min_speed }}" placeholder="off" form="settings-form" class="m narrowinput"> MB/s for {{ mirrors.window }} seconds</label>
+      <p class="small muted">Empty: off. {% if mirrors.typical %}Your recent downloads ran at about <span class="m">{{ mirrors.typical }} MB/s</span>. {% endif %}Most home connections get 5 to 50 MB/s from a good mirror; choose something well below your own speed (about a quarter of it). Set too high, every download switches servers, then finishes from the fastest one it found after trying {{ mirrors.switches }} others: a slow server never stops a download. Switching uses the servers your choice above allows.</p>
+    </section>
+
     <section class="card" id="token" aria-labelledby="h-gh">
       <h2 id="h-gh">GitHub token</h2>
       <p class="small muted">Optional. A few systems are checked through GitHub, which allows 60 checks an hour without a token, usually plenty.</p>
@@ -103,7 +122,7 @@
     </section>
   </div>
   <form id="settings-form" class="savebar" method="post" action="/settings" data-save-form>
-    <span class="muted" data-save-note>Schedule, old versions to keep and theme are saved with Save.</span>
+    <span class="muted" data-save-note>Schedule, mirrors and theme are saved with Save.</span>
     <div class="grow"></div>
     <button type="reset" class="b">Undo</button>
     <button class="b primary">Save</button>

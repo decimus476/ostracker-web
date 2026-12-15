@@ -72,11 +72,15 @@ class FollowTest(Case):
         cell = self.client.get("/follow/lines/fedora").text
         self.assertTrue(cell.strip().startswith('<td data-label="Releases">'))
         self.assertIn('<input type="hidden" name="lines:fedora" value="some">', cell)
-        self.assertIn('name="line:fedora" value="13" checked', cell)
-        self.assertIn('name="line:fedora" value="12" checked', cell)
+        # offered, none ticked: you tick the ones you want
+        self.assertIn('name="line:fedora" value="13">', cell)
+        self.assertIn('name="line:fedora" value="12">', cell)
         self.assertNotIn("fedora", T.load_settings()["follow"])        # looking doesn't follow it
         self.assertIn('name="line:fedora" value="12"', self.client.get("/follow").text)   # kept
         self.assertEqual(self.client.get("/follow/lines/nope").status_code, 404)
+        r = self.save(follow=["debian", "fedora"], **{"lines:fedora": "some"})
+        self.assertEqual(r.status_code, 400)                          # none ticked: asks for one
+        self.assertIn("Tick at least one release of Fedora", r.text)
         self.save(follow=["debian", "fedora"], **{"lines:fedora": "some", "line:fedora": ["13"]})
         self.assertEqual(T.load_settings()["follow"]["fedora"]["lines"], ["13"])
 

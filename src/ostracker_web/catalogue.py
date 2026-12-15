@@ -128,7 +128,9 @@ class Detail:
     line: str = ""
     job: object = None             # its download job while one is queued, running, waiting or paused
     stored: int = 0                # files on disk now (every line), for Show all's one-line summary
-    stored_check: str = ""         # their checks in a few words, and its tone
+    stored_check: str = ""
+    mirror: str = ""               # the mirror in use (host), for the Mirrors button; "" without mirrors
+    unverified: bool = False       # NOT VERIFIED (SteamOS): no published checksum         # their checks in a few words, and its tone
     stored_tone: str = "muted"
     href: str = ""                 # the system on its own
 
@@ -289,6 +291,9 @@ def detail(backend, checker, settings, eid, channel="", line="", clock=time.time
     channel = channel if channel in followed_channels else followed_channels[0]
     d.channel = channel
     d.href = _link(id=eid)
+    if T.entry_mirrors(entry):
+        d.mirror = T.in_use(eid, entry, settings)[0] or "not chosen yet"
+    d.unverified = "unverified" in entry
     d.job = downloads.active_for(eid) if downloads else None
     going = {f.name: f for f in d.job.files.values()} if d.job else {}
     if len(followed_channels) > 1:
