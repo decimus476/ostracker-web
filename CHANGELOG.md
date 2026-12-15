@@ -2,7 +2,7 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
-## Unreleased
+## 0.3.0 (2026-12-15)
 
 - Built on OS Tracker 0.6.0, which adds mirrors, SteamOS, Fedora Silverblue, Bazzite and the
   CachyOS Handheld Edition.
