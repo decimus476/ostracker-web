@@ -341,6 +341,10 @@ class StopTest(DownloadCase):
 
     def test_catalogue_while_downloading(self):
         self.start_held()
+        # the release lines come from a check, which the page starts and doesn't wait for:
+        # check first, so the page has them (otherwise a race the check sometimes loses)
+        self.app_.state.checker.check_stale()
+        self.app_.state.checker.wait()
         text = self.client.get("/?id=debian").text
         self.assertIn("Downloading", text)
         self.assertIn("Updating…", text)
