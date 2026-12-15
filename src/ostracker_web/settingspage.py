@@ -91,16 +91,13 @@ def _read_mirrors(backend, form):
             raise FormError("Choose a region for the mirrors.")
         settings["mirror_region"] = region
     speed = str(form.get("mirror_min_speed", "")).strip()
-    if speed in ("", "0"):
-        settings["mirror_min_speed"] = None
-    else:
-        try:
-            value = float(speed)
-        except ValueError:
-            value = -1
-        if not 0 < value <= 10_000:
-            raise FormError("Give the minimum download speed in MB/s (like 2 or 0.5), or leave it empty.")
-        settings["mirror_min_speed"] = value
+    try:
+        value = float(speed) if speed else 0.0
+    except ValueError:
+        value = -1
+    if value != value or not 0 <= value <= 10_000:          # NaN, below 0, too much
+        raise FormError("Give the minimum download speed in MB/s (like 2 or 0.5), or leave it empty.")
+    settings["mirror_min_speed"] = value or None             # 0 (any spelling) or empty: off
     settings["mirror_mode"] = mode
     return settings
 

@@ -128,9 +128,9 @@ class Detail:
     line: str = ""
     job: object = None             # its download job while one is queued, running, waiting or paused
     stored: int = 0                # files on disk now (every line), for Show all's one-line summary
-    stored_check: str = ""
+    stored_check: str = ""         # their checks in a few words, and its tone
     mirror: str = ""               # the mirror in use (host), for the Mirrors button; "" without mirrors
-    unverified: bool = False       # NOT VERIFIED (SteamOS): no published checksum         # their checks in a few words, and its tone
+    unverified: bool = False       # NOT VERIFIED (SteamOS): no published checksum
     stored_tone: str = "muted"
     href: str = ""                 # the system on its own
 

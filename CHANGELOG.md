@@ -2,6 +2,12 @@
 
 What's new in each version of ostracker-web (OS Tracker in the browser).
 
+## Unreleased
+
+- Follow: a NOT VERIFIED system (SteamOS) can be followed without JavaScript, with a tick box
+  that confirms it.
+- Settings: a minimum download speed of 0 turns it off however it's written (`0.0`, `00`).
+
 ## 0.3.0 (2026-12-15)
 
 - Built on OS Tracker 0.6.0, which adds mirrors, SteamOS, Fedora Silverblue, Bazzite and the

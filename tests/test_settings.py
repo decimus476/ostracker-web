@@ -99,8 +99,14 @@ class SaveTest(SettingsCase):
         self.assertIn("about <span class=\"m\">12.3 MB/s</span>", self.client.get("/settings").text)
         self.save(mirror_mode="manual", mirror_min_speed="")
         self.assertIsNone(T.load_settings()["mirror_min_speed"])
+        for off in ("0", "0.0", "00"):                                          # 0, any spelling: off
+            self.save(mirror_min_speed="2")
+            self.assertEqual(self.save(mirror_mode="manual", mirror_min_speed=off).status_code, 303, off)
+            self.assertIsNone(T.load_settings()["mirror_min_speed"], off)
         for bad in ({"mirror_mode": "nearest"}, {"mirror_mode": "region", "mirror_region": "XX"},
-                    {"mirror_mode": "manual", "mirror_min_speed": "fast"}):
+                    {"mirror_mode": "manual", "mirror_min_speed": "fast"},
+                    {"mirror_mode": "manual", "mirror_min_speed": "-1"},
+                    {"mirror_mode": "manual", "mirror_min_speed": "nan"}):
             self.assertEqual(self.save(**bad).status_code, 400, bad)
         self.assertEqual(T.load_settings()["mirror_mode"], "manual")              # nothing saved
 

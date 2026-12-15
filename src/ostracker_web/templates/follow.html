@@ -47,7 +47,8 @@
         <tr class="sys" data-name="{{ r.name|lower }}">
           <td class="tick"><input type="checkbox" class="follow" name="follow" value="{{ r.eid }}" aria-label="Follow {{ r.name }}"{% if r.followed %} checked{% endif %}{% if r.unverified and not r.followed %} data-unverified="{{ r.unverified }}"{% endif %}></td>
           <th scope="row" class="name">{{ r.name }} <span class="note" data-row-note></span>{% if r.status.tone in ("accent", "bad") %} <span class="tag {{ r.status.tone }}">{{ r.status.text }}</span>{% endif %}
-            {% if r.unverified %}<span class="tag bad" title="No published checksum">NOT VERIFIED</span> <a class="small" href="/official/{{ r.eid }}" data-dialog>Official download</a>{% endif %}</th>
+            {% if r.unverified %}<span class="tag bad" title="No published checksum">NOT VERIFIED</span> <a class="small" href="/official/{{ r.eid }}" data-dialog>Official download</a>
+              {% if not r.followed %}<noscript><label class="small"><input type="checkbox" name="unverified_ok" value="{{ r.eid }}" title="{{ r.unverified }}"> Follow it anyway, with no published checksum</label></noscript>{% endif %}{% endif %}</th>
           {% for c, cname, offered, on in r.cells %}
           <td class="tick" data-label="{{ cname }}">{% if not offered %}<span class="no">none</span>
             {% elif r.channels|length == 1 %}<input type="checkbox" checked disabled aria-label="{{ cname }}: the only channel of {{ r.name }}" title="The only channel"><input type="hidden" name="ch:{{ r.eid }}" value="{{ c }}">

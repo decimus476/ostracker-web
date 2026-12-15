@@ -53,6 +53,8 @@ class MirrorsTest(Case):
         self.assertIn('<span class="tag bad" title="No published checksum">NOT VERIFIED</span>', text)
         self.assertIn('href="/official/fedora" data-dialog>Official download</a>', text)
         self.assertIn('data-unverified="Fedora is NOT VERIFIED', text)
+        # without JavaScript the confirming is a tick box of its own, sent with the form
+        self.assertIn('<noscript><label class="small"><input type="checkbox" name="unverified_ok" value="fedora"', text)
 
     def test_pop_up_measures_groups_and_picks(self):
         part = self.client.get("/mirrors/debian?part=1").text
