@@ -39,16 +39,15 @@
     {% for k, name, sections in panels %}{% set cols = columns[k] %}
     <div class="scroll" data-follow-panel="{{ k }}"{% if k != kind %} hidden{% endif %}>
     <table class="t follows">
-      <thead><tr><th scope="col">Follow</th><th scope="col">System</th>{% for c, cname in cols %}<th scope="col">{{ cname }}</th>{% endfor %}<th scope="col">Editions</th><th scope="col">Releases</th><th scope="col">Keep</th><th scope="col" class="num">Each run</th></tr></thead>
+      <thead><tr><th scope="col">Follow</th><th scope="col">System</th>{% for c, cname in cols %}<th scope="col">{{ cname }}</th>{% endfor %}<th scope="col">Editions</th><th scope="col">Releases</th><th scope="col">Mirrors</th><th scope="col">Keep</th><th scope="col" class="num">Each run</th></tr></thead>
       <tbody>
         {% for sname, rows in sections %}
-        {% if sections|length > 1 %}<tr class="group"><th colspan="{{ cols|length + 6 }}" scope="colgroup">{{ sname }}</th></tr>{% endif %}
+        {% if sections|length > 1 %}<tr class="group"><th colspan="{{ cols|length + 7 }}" scope="colgroup">{{ sname }}</th></tr>{% endif %}
         {% for r in rows %}
         <tr class="sys" data-name="{{ r.name|lower }}">
           <td class="tick"><input type="checkbox" class="follow" name="follow" value="{{ r.eid }}" aria-label="Follow {{ r.name }}"{% if r.followed %} checked{% endif %}{% if r.unverified and not r.followed %} data-unverified="{{ r.unverified }}"{% endif %}></td>
           <th scope="row" class="name">{{ r.name }} <span class="note" data-row-note></span>{% if r.status.tone in ("accent", "bad") %} <span class="tag {{ r.status.tone }}">{{ r.status.text }}</span>{% endif %}
-            {% if r.unverified %}<span class="tag bad" title="No published checksum">NOT VERIFIED</span> <a class="small" href="/official/{{ r.eid }}" data-dialog>Official download</a>{% endif %}
-            {% if r.mirrors %}<a class="b small" href="/mirrors/{{ r.eid }}" data-dialog>Mirrors</a>{% endif %}</th>
+            {% if r.unverified %}<span class="tag bad" title="No published checksum">NOT VERIFIED</span> <a class="small" href="/official/{{ r.eid }}" data-dialog>Official download</a>{% endif %}</th>
           {% for c, cname, offered, on in r.cells %}
           <td class="tick" data-label="{{ cname }}">{% if not offered %}<span class="no">none</span>
             {% elif r.channels|length == 1 %}<input type="checkbox" checked disabled aria-label="{{ cname }}: the only channel of {{ r.name }}" title="The only channel"><input type="hidden" name="ch:{{ r.eid }}" value="{{ c }}">
@@ -62,6 +61,7 @@
             </details>
           </td>
           {{ lines_cell(r) }}
+          <td class="mirrorcell" data-label="Mirrors">{% if r.mirrors %}<a class="b small" href="/mirrors/{{ r.eid }}" data-dialog aria-label="Mirrors of {{ r.name }}">Show mirrors</a>{% else %}<span class="no">none</span>{% endif %}</td>
           <td data-label="Keep">
             <select class="keeprow" name="keeprow:{{ r.eid }}" aria-label="Old versions {{ r.name }} keeps">
               {% for v, label in line_choices %}<option value="{{ v }}"{% if v == r.keep %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -84,7 +84,7 @@
         </tr>
         {% endfor %}
         {% endfor %}
-        <tr class="nomatch" hidden><td colspan="{{ cols|length + 6 }}" class="muted small">No systems match.</td></tr>
+        <tr class="nomatch" hidden><td colspan="{{ cols|length + 7 }}" class="muted small">No systems match.</td></tr>
       </tbody>
     </table>
     </div>

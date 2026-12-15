@@ -45,8 +45,11 @@ class MirrorsTest(Case):
 
     def test_follow_page_buttons(self):
         text = self.client.get("/follow").text
-        self.assertIn('<a class="b small" href="/mirrors/debian" data-dialog>Mirrors</a>', text)
+        self.assertIn('<th scope="col">Mirrors</th>', text)                 # a column of its own
+        self.assertIn('<td class="mirrorcell" data-label="Mirrors"><a class="b small" href="/mirrors/debian" '
+                      'data-dialog aria-label="Mirrors of Debian">Show mirrors</a></td>', text)
         self.assertNotIn('href="/mirrors/fedora"', text)                    # no mirrors, no button
+        self.assertIn('<td class="mirrorcell" data-label="Mirrors"><span class="no">none</span></td>', text)
         self.assertIn('<span class="tag bad" title="No published checksum">NOT VERIFIED</span>', text)
         self.assertIn('href="/official/fedora" data-dialog>Official download</a>', text)
         self.assertIn('data-unverified="Fedora is NOT VERIFIED', text)

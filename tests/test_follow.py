@@ -40,7 +40,8 @@ class FollowTest(Case):
         self.assertIn('name="follow" value="debian" aria-label="Follow Debian" checked', text)
         self.assertIn('name="follow" value="fedora" aria-label="Follow Fedora">', text)     # not followed
         # a column for each channel the tab's systems have; "none" where one hasn't it
-        self.assertIn('<th scope="col">Stable</th><th scope="col">Rolling</th><th scope="col">Editions</th>', text)
+        self.assertIn('<th scope="col">Stable</th><th scope="col">Rolling</th><th scope="col">Editions</th>'
+                      '<th scope="col">Releases</th><th scope="col">Mirrors</th><th scope="col">Keep</th>', text)
         self.assertIn('name="ch:debian" value="rolling" aria-label="Rolling channel of Debian">', text)
         self.assertIn('checked disabled aria-label="Stable: the only channel of Fedora"', text)
         self.assertIn('<input type="hidden" name="ch:fedora" value="stable">', text)
