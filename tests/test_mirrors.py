@@ -6,6 +6,7 @@ import _env  # noqa: F401  (first: paths and throwaway folders)
 
 import threading
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 from ostracker import tracker as T
@@ -28,11 +29,12 @@ class MirrorsTest(Case):
             p.start()
             self.addCleanup(p.stop)
         self.measured = threading.Event()
+        self.when = datetime.now(timezone.utc)      # recent: old speeds are measured again
         times = {"official": 0.5, "ftp.example.de": 0.3, "ftp.example.fr": 0.1, "mirror.example.jp": None}
 
         def measure(eid, e, url):
             saved = T._read_mirror_cache("mirror_speeds.json")
-            saved[eid] = {"when": "2026-12-15T12:00:00+00:00", "file": "a.iso", "times": times}
+            saved[eid] = {"when": self.when.isoformat(timespec="seconds"), "file": "a.iso", "times": times}
             T._write_mirror_cache("mirror_speeds.json", saved)
             self.measured.set()
         p = mock.patch.object(T, "measure_speeds", measure)
@@ -62,7 +64,7 @@ class MirrorsTest(Case):
         self.app_.state.speeds.wait("debian")                             # opening it measured speeds
         self.assertTrue(self.measured.is_set())
         part = self.client.get("/mirrors/debian?part=1").text
-        self.assertIn("Speeds from 2026-12-15 12:00 UTC", part)
+        self.assertIn(f"Speeds from {self.when:%Y-%m-%d %H:%M} UTC", part)
         # Europe first (your region), fastest first; Asia after; official at the top, picked
         self.assertLess(part.index("Europe"), part.index("Asia"))
         self.assertLess(part.index("ftp.example.fr"), part.index("ftp.example.de"))
